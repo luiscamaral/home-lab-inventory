@@ -1,0 +1,23 @@
+### collected 2026-11-28T23:26:29Z UTC
+### source: ssh ds-1, ds-2, dockermaster: docker logs for thanos components (last 6h)
+### scope: Thanos errors that follow from MinIO
+### note: read-only
+
+######## ds-1
+now=2026-11-28T23:26:29Z host=dockerserver-1
+== prometheus-thanos-sidecar-1-1 status=healthy restarts=0 warn+error lines last 6h=688
+    636 caller=sidecar.go:434 level=warn err="check exists: stat s3 object: The Access Key Id you provided does not exist in our records." uploaded=0
+     45 caller=sidecar.go:434 level=warn err="check exists: stat s3 object: IAM sub-system not initialized yet, please try again." uploaded=0
+      7 caller=sidecar.go:434 level=warn err="check exists: stat s3 object: You did not provide the number of bytes specified by the Content-Length HTTP header." uploaded=0
+== thanos-store-thanos-store-gw-1 status=healthy restarts=6594 warn+error lines last 6h=24
+     24 caller=store.go:514 level=warn msg="syncing blocks failed" err="BaseFetcher: iter bucket: context canceled"
+######## ds-2
+now=2026-11-28T23:26:37Z host=dockerserver-2
+== thanos-rule-thanos-rule-1 status=healthy restarts=0 warn+error lines last 6h=0
+== thanos-compact-thanos-compact-1 status=healthy restarts=0 warn+error lines last 6h=0
+######## dm
+now=2026-11-28T23:26:37Z host=dockermaster
+== thanos-query-thanos-query-1 status=healthy restarts=0 warn+error lines last 6h=514
+    429 caller=endpointset.go:453 level=warn component=endpointset msg="update of endpoint failed" err="getting metadata: rpc error: code = DeadlineExceeded desc = context deadline exceeded" address=192.168.4.239:N
+     64 caller=endpointset.go:453 level=warn component=endpointset msg="update of endpoint failed" err="getting metadata: rpc error: code = DeadlineExceeded desc = latest balancer error: connection error: desc = \"tran
+     20 caller=endpointset.go:453 level=warn component=endpointset msg="update of endpoint failed" err="getting metadata: rpc error: code = Unavailable desc = keepalive ping failed to receive ACK within timeout" addres

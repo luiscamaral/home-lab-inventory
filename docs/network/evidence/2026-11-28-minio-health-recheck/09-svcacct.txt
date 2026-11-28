@@ -1,0 +1,11 @@
+### collected 2026-11-28T23:30:56Z UTC
+### source: Vault (values never printed) + curl/aws-cli from a temp container on ds-2
+### scope: do the Thanos S3 account and the Prometheus metrics token work on minio-1 and minio-2
+### note: only HTTP status or the S3 error string is printed
+
+== metrics bearer token (same one Prometheus uses), GET /minio/v2/metrics/cluster:
+  m1 HTTP 200
+  m2 HTTP 403
+== thanos S3 account, vault endpoint field = [192.168.59.17:9000] bucket=[thanos]
+  m1: {     "IsTruncated": true, 
+  m2:  An error occurred (InvalidAccessKeyId) when calling the ListObjectsV2 operation: The Access Key Id you provided does not exist in our records. 

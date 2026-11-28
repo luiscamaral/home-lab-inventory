@@ -1,0 +1,28 @@
+### collected 2026-11-28T23:38:08Z UTC
+### source: curl, vault, Portainer API (commands/sweep.sh)
+### scope: public endpoints, Vault raft, Portainer endpoints, runner
+### note: read-only
+
+now=2026-11-28T23:32:25Z
+== public endpoints (http code, seconds):
+  000 20.005149s https://portainer.d.lcamaral.com/api/system/status
+  200 0.170665s https://keycloak.d.lcamaral.com/realms/master/.well-known/openid-configuration
+  000 20.005069s https://grafana.d.lcamaral.com/api/health
+  401 0.172314s https://calibre.d.lcamaral.com/
+  429 0.053169s https://vault.d.lcamaral.com/v1/sys/health
+  200 0.010511s http://192.168.59.17:9000/minio/health/live
+  200 0.011997s http://192.168.59.37:9000/minio/health/live
+== grafana direct (container IP 192.168.59.39:3000) 3 tries:
+  HTTP 000 30.006270s
+  HTTP 000 30.003297s
+  HTTP 000 30.003747s
+== vault raft:
+vault-1    192.168.59.25:8201    leader      true
+vault-2    192.168.59.9:8201     follower    true
+vault-3    192.168.59.15:8201    follower    true
+== portainer endpoints:
+  ep 3 local up
+  ep 9 dockerserver-1 up
+  ep 13 dockerserver-2 up
+  ep 14 nas up
+  runner healthy restarts=20

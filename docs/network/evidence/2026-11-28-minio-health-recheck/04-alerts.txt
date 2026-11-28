@@ -1,0 +1,48 @@
+### collected 2026-11-28T23:38:08Z UTC
+### source: Alertmanager 192.168.59.27:9093 and Prometheus 192.168.59.19:9090 (python, commands/alerts.py)
+### scope: firing alerts, down targets, MinIO metrics
+### note: read-only
+
+now: 2026-11-28T23:26:07Z
+firing alerts: 32
+  critical 2026-11-27T07:59 ThanosBucketUploadsStalled | Sidecar thanos-sidecar-2 has not uploaded a block in 4h
+  critical 2026-11-27T07:59 ThanosBucketUploadsStalled | Sidecar thanos-sidecar-1 has not uploaded a block in 4h
+  critical 2026-11-28T23:07 Ix0WatchdogDisarmed | pfSense ix0 auto-bounce has DISARMED itself
+  critical 2026-11-28T23:07 Ix0AutoBounceFailed | pfSense ix0 auto-bounce did NOT restore the link
+  critical 2026-11-28T23:07 Ix0WatchdogDisarmed | pfSense ix0 auto-bounce has DISARMED itself
+  critical 2026-11-28T23:07 Ix0AutoBounceFailed | pfSense ix0 auto-bounce did NOT restore the link
+  critical 2026-11-28T23:12 Ix0OpticFaultStorm | pfSense ix0 optic faulting hard (351.9/s)
+  critical 2026-11-28T23:13 Ix0OpticFaultStorm | pfSense ix0 optic faulting hard (347.5/s)
+  info     2026-11-28T19:04 RProxyEndpointSlow | rproxy upstream https://grafana.d.lcamaral.com slow (>5s)
+  info     2026-11-28T23:12 RProxyEndpointSlow | rproxy upstream https://grafana.d.lcamaral.com slow (>5s)
+  warning  2026-11-22T14:44 ZotMetaBackupDown | Prometheus cannot scrape the zot-meta-backup sidecar for 15 minutes
+  warning  2026-11-22T14:57 RProxyEndpointDown | rproxy upstream https://rustdesk.home.lcamaral.com not responding
+  warning  2026-11-22T14:57 RProxyEndpointDown | rproxy upstream https://rustdesk-relay.home.lcamaral.com not responding
+  warning  2026-11-22T14:58 ZotMetaBackupDown | Prometheus cannot scrape the zot-meta-backup sidecar for 15 minutes
+  warning  2026-11-27T02:56 Switch24aTenGigInputErrors | switch24a ten-gigabitEthernet 1/0/25 input errors 39.93/s
+  warning  2026-11-27T02:56 Switch24aTenGigInputErrors | switch24a ten-gigabitEthernet 1/0/25 input errors 39.13/s
+  warning  2026-11-27T04:06 SmartArrayWriteCacheWithoutCapacitor | proxmox write cache is on without a working capacitor
+  warning  2026-11-27T04:06 SmartArrayCapacitorFailed | proxmox Smart Array P420i cache capacitor failed
+  warning  2026-11-27T07:59 PrometheusScrapeFailureSustained | minio/minio-2 flapping (UP < 95% over 24h)
+  warning  2026-11-27T07:59 PrometheusScrapeFailureSustained | zot-meta-backup/zot-1 flapping (UP < 95% over 24h)
+  warning  2026-11-28T03:06 RProxyEndpointDown | rproxy upstream https://kolibri.d.lcamaral.com not responding
+  warning  2026-11-28T19:01 RProxyEndpointDown | rproxy upstream https://grafana.d.lcamaral.com not responding
+  warning  2026-11-28T23:01 Ix0OpticDegrading | pfSense ix0 optic degrading (265.4 remote faults/s)
+  warning  2026-11-28T23:02 Ix0OpticDegrading | pfSense ix0 optic degrading (184.9 remote faults/s)
+  warning  2026-11-28T23:09 RProxyEndpointDown | rproxy upstream https://rustdesk.home.lcamaral.com not responding
+  warning  2026-11-28T23:09 RProxyEndpointDown | rproxy upstream https://rustdesk-relay.home.lcamaral.com not responding
+  warning  2026-11-28T23:09 RProxyEndpointDown | rproxy upstream https://grafana.d.lcamaral.com not responding
+  warning  2026-11-28T23:09 RProxyEndpointDown | rproxy upstream https://kolibri.d.lcamaral.com not responding
+  warning  2026-11-28T23:21 SmartArrayWriteCacheWithoutCapacitor | proxmox write cache is on without a working capacitor
+  warning  2026-11-28T23:21 SmartArrayCapacitorFailed | proxmox Smart Array P420i cache capacitor failed
+  warning  2026-11-28T23:23 Switch24aTenGigPortFlapped | switch24a ten-gigabitEthernet 1/0/27 (Port27) changed link state
+  warning  2026-11-28T23:23 Switch24aTenGigPortFlapped | switch24a ten-gigabitEthernet 1/0/27 (Port27) changed link state
+
+up==0 targets now:
+  home-assistant home-assistant
+  nginx nginx-rproxy
+  minio minio-2
+  zot-meta-backup zot-1
+
+thanos/minio related:
+  minio_cluster_drive_offline_total minio-1 0

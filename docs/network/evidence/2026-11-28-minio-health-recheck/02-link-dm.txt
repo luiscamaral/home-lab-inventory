@@ -1,0 +1,12 @@
+### collected 2026-11-28T23:16:03Z UTC
+### source: ssh dm: link.sh
+### scope: ping loss by size to 4 targets, NFS 4KB and 4MiB reads
+### note: read-only; the only load is pings and small direct reads of one existing file
+
+host=dockermaster now=2026-11-28T23:16:03Z
+target         loss_56B     loss_1472B_DF 
+192.168.2.50   1%           31%           
+192.168.0.50   0%           1%            
+192.168.1.50   0%           0%            
+192.168.48.1   0%           0%            
+probe file: ...01KSNS7SHMJME9FYMC8D1Q1WNS/index/fbb40eab-4ded-458a-9373-eeefe529807a/part.1

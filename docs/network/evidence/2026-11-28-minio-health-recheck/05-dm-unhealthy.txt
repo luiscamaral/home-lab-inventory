@@ -1,0 +1,28 @@
+### collected 2026-11-28T23:26:07Z UTC
+### source: ssh dockermaster docker inspect/logs
+### scope: grafana and zot-meta-backup health
+### note: read-only
+
+now=2026-11-28T23:26:07Z
+== grafana-grafana-1: started=2026-11-22T16:21:26.291281705Z restarts=0 health=unhealthy failing_streak=299
+   healthcheck: ["CMD-SHELL","wget -qO- http://localhost:3000/api/health | grep -q 'database' || exit 1"]
+2026-11-28 16:23:26.665280815 -0700 MST exit=-1 Health check exceeded timeout (5s)
+2026-11-28 16:24:01.733928703 -0700 MST exit=-1 Health check exceeded timeout (5s)
+2026-11-28 16:24:36.887901771 -0700 MST exit=-1 Health check exceeded timeout (5s)
+2026-11-28 16:25:12.061286173 -0700 MST exit=-1 Health check exceeded timeout (5s)
+2026-11-28 16:25:47.236534244 -0700 MST exit=-1 Health check exceeded timeout (5s)
+
+== zot-meta-backup: started=2026-11-22T08:08:59.701849335Z restarts=0 health=unhealthy failing_streak=41
+   healthcheck: ["CMD","python","-c","import urllib.request as u; u.urlopen('http://127.0.0.1:9199/metrics', timeout=3)"]
+  File "/usr/local/lib/python3.13/socket.py", line 723, in readinto
+    return self._sock.recv_into(b)
+           ~~~~~~~~~~~~~~~~~~~~^^^
+TimeoutError: timed out
+
+
+-- grafana log (errors, last 30 min):
+logger=grafana-apiserver t=2026-11-28T23:21:13.85165794Z level=error msg="Unhandled Error" err="apiserver was unable to write a JSON response: http: Handler timeout" logger=UnhandledError
+logger=grafana-apiserver t=2026-11-28T23:21:13.851966291Z level=error msg="Unhandled Error" err="apiserver received an error that is not an metav1.Status: &errors.errorString{s:\"http: Handler timeout\"}: http: Handler t
+t=2026-11-28T23:21:13.851820941Z level=error caller=logger.go:234 time=2026-11-28T23:21:13.851787115Z msg="failed to drive jobs" logger=concurrent-job-driver num_drivers=3 driver_id=2 logger=job-driver error="failed to c
+logger=grafana-apiserver t=2026-11-28T23:21:13.853402357Z level=error msg="Unhandled Error" err="apiserver was unable to write a fallback JSON response: http: Handler timeout" logger=UnhandledError
+logger=grafana-apiserver t=2026-11-28T23:21:13.853662413Z level=error msg="Post-timeout activity" logger=UnhandledError timeElapsed=2.05465ms method=GET path=/apis/provisioning.grafana.app/v0alpha1/jobs result=<nil>

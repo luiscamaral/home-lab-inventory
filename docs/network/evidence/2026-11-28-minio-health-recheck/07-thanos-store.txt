@@ -1,0 +1,22 @@
+### collected 2026-11-28T23:28:14Z UTC
+### source: ssh ds-1 docker inspect/logs thanos-store
+### scope: restart count of the Thanos store gateway
+### note: read-only
+
+now=2026-11-28T23:28:14Z
+created=2026-04-25T19:58:54.492341664Z started=2026-11-28T05:11:18.095620411Z finished=2026-11-28T05:11:17.879984Z exit=0 oom=false restarts=6594 policy=unless-stopped health=healthy
+image=quay.io/thanos/thanos:v0.41.0 cmd=["store","--data-dir=/var/thanos/store","--objstore.config-file=/etc/thanos/objstore.yml","--grpc-address=0.0.0.0:10901","--http-address=0.0.0.0:10902","--index-cache-size=256MB","--chunk-pool-size=2GB","--log.level=info
+-- last 12 log lines:
+caller=store.go:514 level=warn msg="syncing blocks failed" err="BaseFetcher: iter bucket: context canceled"
+caller=store.go:514 level=warn msg="syncing blocks failed" err="BaseFetcher: iter bucket: context canceled"
+caller=store.go:514 level=warn msg="syncing blocks failed" err="BaseFetcher: iter bucket: context canceled"
+caller=store.go:514 level=warn msg="syncing blocks failed" err="BaseFetcher: iter bucket: context canceled"
+caller=store.go:514 level=warn msg="syncing blocks failed" err="BaseFetcher: iter bucket: context canceled"
+caller=store.go:514 level=warn msg="syncing blocks failed" err="BaseFetcher: iter bucket: context canceled"
+caller=store.go:514 level=warn msg="syncing blocks failed" err="BaseFetcher: iter bucket: context canceled"
+caller=store.go:514 level=warn msg="syncing blocks failed" err="BaseFetcher: iter bucket: context canceled"
+caller=store.go:514 level=warn msg="syncing blocks failed" err="BaseFetcher: iter bucket: context canceled"
+caller=store.go:514 level=warn msg="syncing blocks failed" err="BaseFetcher: iter bucket: context canceled"
+caller=store.go:514 level=warn msg="syncing blocks failed" err="BaseFetcher: iter bucket: context canceled"
+caller=store.go:514 level=warn msg="syncing blocks failed" err="BaseFetcher: iter bucket: context canceled"
+-- store runs: Up 18 hours (healthy)

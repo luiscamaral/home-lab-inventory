@@ -1,0 +1,14 @@
+### collected 2026-11-28T23:16:03Z UTC
+### source: ssh nas (no sudo): nas.sh
+### scope: NAS interface settings and counters, local read control
+### note: read-only; the only load is pings and small direct reads of one existing file
+
+host=nas now=2026-11-28T23:16:04Z uptime=up 3 weeks, 6 days, 7 hours, 35 minutes
+eth0 mtu=1500 speed=1000 oper=up carrier_changes=16 rx_err=0 rx_crc=0 rx_drop=0 tx_err=0 tx_drop=0
+eth4 mtu=1500 speed=2500 oper=up carrier_changes=21 rx_err=0 rx_crc=0 rx_drop=0 tx_err=0 tx_drop=0
+eth4.10 mtu=1500 speed=2500 oper=up carrier_changes=21 rx_err=0 rx_crc=0 rx_drop=0 tx_err=0 tx_drop=0
+bond0 mtu=1500 speed=3000 oper=up carrier_changes=14 rx_err=0 rx_crc=0 rx_drop=0 tx_err=0 tx_drop=80
+bond0.10 mtu=1500 speed=3000 oper=up carrier_changes=11 rx_err=0 rx_crc=0 rx_drop=0 tx_err=0 tx_drop=0
+ethtool eth4:  Link partner advertised auto-negotiation: No; Speed: 2500Mb/s; Duplex: Full; Auto-negotiation: on; Link detected: yes;
+LOCAL control, same file, 4MiB direct read: elapsed_s=0.11 result=[4194304 bytes (4.2 MB, 4.0 MiB) copied, 0.0651273 s, 64.4 MB/s]
+load: 1.80 0.74 0.53  vol2: 22T/25T (87%)

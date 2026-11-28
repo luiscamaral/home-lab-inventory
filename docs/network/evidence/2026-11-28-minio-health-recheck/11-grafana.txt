@@ -1,0 +1,22 @@
+### collected 2026-11-28T23:35:38Z UTC
+### source: ssh dockermaster: docker inspect/stats/logs, dd on grafana.db (direct reads)
+### scope: why Grafana does not answer
+### note: read-only
+
+now=2026-11-28T23:35:38Z
+status=running health=unhealthy streak=315 started=2026-11-22T16:21:26.291281705Z
+data volume: /var/lib/docker/volumes/grafana_grafana_data/_data
+grafana pid=860598  process states (count by state):
+      1 Ssl 
+threads in D state under grafana: 4
+container cpu/mem: 1.50% cpu, 375.5MiB / 1GiB
+grafana.db: 6176768 bytes
+NFS 4KB direct reads of grafana.db x20: rc=1 avg_ms=1166
+wal/journal files: grafana.db-journal 
+-- grafana log, last 6 lines (shortened):
+logger=plugins.update.checker t=2026-11-28T23:34:47.115231486Z level=info msg="Update check succeeded" duration=162.589878ms
+logger=plugins.update.checker t=2026-11-28T23:34:47.115468497Z level=info msg="flag evaluation succeeded" flag="{Value:false EvaluationDetails:{FlagKey:pluginsAutoUpdate FlagType:bool ResolutionDetail
+logger=context traceID=4df83822e22c3ce9649c765c50fbdd52 userId=0 orgId=0 uname= t=2026-11-28T23:35:45.749586283Z level=info msg="Request Completed" method=GET path=/ status=302 remote_addr=192.168.59.
+logger=context traceID=fa68c6a90f88e4f3fa3d3c36cae3b08a userId=0 orgId=0 uname= t=2026-11-28T23:35:45.762374925Z level=info msg="Request Completed" method=GET path=/ status=302 remote_addr=192.168.59.
+logger=context traceID=b1e12073ba0fff861839e206a1e91bf6 userId=0 orgId=0 uname= t=2026-11-28T23:36:38.068337519Z level=info msg="Request Completed" method=GET path=/ status=302 remote_addr=192.168.59.
+logger=context traceID=ca69b9d05d55ab3d52914166719c3ae1 userId=0 orgId=0 uname= t=2026-11-28T23:36:43.867622122Z level=info msg="Request Completed" method=GET path=/ status=302 remote_addr=192.168.59.

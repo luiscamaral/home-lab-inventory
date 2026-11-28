@@ -1,0 +1,20 @@
+### collected 2026-11-28T23:15:38Z UTC
+### source: ssh ds1 (by IP, host key pinned via HostKeyAlias): bash health.sh
+### scope: containers, disk, NFS mounts, systemd, docker daemon.json
+### note: read-only; no secrets printed
+
+host=dockerserver-1 now=2026-11-28T23:15:39Z uptime=up 6 days, 15 hours, 4 minutes
+containers running/all: 26/26
+unhealthy: 0  restarting: 0
+-- containers not healthy, restarting, or exited:
+-- disk /: 74G/113G (69%)
+-- NFS mounts (device mountpoint options):
+tnas:/volume2/servers/dockermaster /nfs/dockermaster
+tnas:/volume2/shared/02.Books/032.eBooks/calibre /nfs/calibre
+vers=4.1 hard proto=tcp timeo=60 retrans=5 addr=192.168.48.45 addr=192.168.2.50 
+tnas resolves to: 192.168.2.50
+-- systemd: degraded
+● motd-news.service loaded failed failed Message of the Day
+-- docker daemon.json:
+{  "live-restore": true,  "log-driver": "json-file",  "log-opts": {    "max-file": "3",    "max-size": "50m"  },  "registry-mirrors": [    "https://hub.d.lcamaral.com"  ]}
+
