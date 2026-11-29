@@ -381,6 +381,24 @@ resource "portainer_stack" "github_runner" {
 }
 
 # ──────────────────────────────────────────────
+# GitHub Runner for tbiot2/CraftAudible → dockerserver-1
+# Ephemeral runner for the Linux CI jobs of CraftAudible — PAT from Vault
+# ──────────────────────────────────────────────
+resource "portainer_stack" "github_runner_craftaudible" {
+  name            = "github-runner-craftaudible"
+  endpoint_id     = var.ds1_endpoint_id
+  deployment_type = "standalone"
+  method          = "string"
+
+  stack_file_content = file("${path.module}/stacks/github-runner-craftaudible.yml")
+
+  env {
+    name  = "GITHUB_TOKEN"
+    value = data.vault_kv_secret_v2.github_runner_craftaudible.data["github_token"]
+  }
+}
+
+# ──────────────────────────────────────────────
 # RustDesk (hbbs + hbbr) → dockerserver-2
 # Remote desktop server — no secrets
 # ──────────────────────────────────────────────
