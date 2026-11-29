@@ -104,7 +104,8 @@ sudo rm -rf /run/containerd/io.containerd.runtime.v2.task/moby/$ID /run/docker/r
 docker start <name>
 ```
 
-ds-2 logs NFS stall messages in every minute at the moment, about 7 per minute. So there is no calm window to wait for.
+ds-2 logs NFS stall messages in every minute at the moment, about 7 per minute.
+So there is no calm window to wait for.
 If the stall continues, a stop will hang again. A database that loads slowly from NFS, such as qdrant, needs several minutes to be ready.
 
 ## Rollback
