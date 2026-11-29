@@ -78,6 +78,35 @@ Before and after each host, compare:
 
 Baseline on 2026-11-29 (10 minutes): dockermaster 73, ds-1 0, ds-2 80 messages.
 
+## Known failure: a container that will not stop
+
+On 2026-11-29 the first apply on ds-2 stopped at `nomad_qdrant`. The NFS mount was stalling. The container had
+in-flight NFS I/O, so `docker stop` failed with `tried to kill container, but did not receive an exit event`.
+
+Its process then ended, but its containerd shim kept running. Docker listed the container as running.
+Docker had no way to stop, restart or start it. The tool rolled back. The rollback also failed to start the container.
+
+How to recognize it:
+
+- `docker top <name>` shows no process, and the state is `running`.
+- `/sys/fs/cgroup/system.slice/docker-<id>.scope/cgroup.procs` is empty.
+- `docker start` says `mkdir /run/containerd/...: file exists`.
+
+The tool now detects this, repairs it and retries. The repair is safe only when the container has no process left.
+By hand, on the host:
+
+```bash
+ID=$(docker inspect -f '{{.Id}}' <name>)
+cat /sys/fs/cgroup/system.slice/docker-$ID.scope/cgroup.procs        # must print nothing
+ps -eo pid,cmd | grep containerd-shim-runc-v2 | grep "${ID:0:20}"   # the stale shim
+sudo kill -9 <shim pid>                                              # Docker then shows the container as exited
+sudo rm -rf /run/containerd/io.containerd.runtime.v2.task/moby/$ID /run/docker/runtime-runc/moby/$ID
+docker start <name>
+```
+
+ds-2 logs NFS stall messages in every minute at the moment, about 7 per minute. So there is no calm window to wait for.
+If the stall continues, a stop will hang again. A database that loads slowly from NFS, such as qdrant, needs several minutes to be ready.
+
 ## Rollback
 
 The tool does this by itself when the mount step fails. By hand, on the host:

@@ -33,6 +33,13 @@ Modes:
     If step 4 or 5 fails, the script restores the old fstab, remounts the old address and restarts the
     containers. A failure after the containers started exits non-zero and leaves the host as it is.
 
+WEDGED CONTAINERS (found 2026-11-29): while the NFS mount stalls, a container with in-flight NFS I/O may not
+stop. `docker stop` then fails with "did not receive an exit event". The container can end up with no process in
+its cgroup, but its containerd shim still runs, so Docker lists it as running and cannot stop or start it. The tool
+detects this (running, no process in the cgroup, twice, 6 s apart), kills that one stale shim, removes its two stale
+runtime directories under /run, and lets Docker start it again. These are the steps that repaired nomad_qdrant on
+ds-2. The tool never kills a shim while the container still has a process.
+
 THE TRAP (found 2026-11-29): a Linux NFS 4.1 client treats two addresses of one NAS as ONE server. A new mount
 to the new address silently reuses the connection of an old mount and shows `addr=<old>` in /proc/mounts. So
 the old mounts must all be gone before the new mount, and step 5 proves the new connection exists.
@@ -67,6 +74,8 @@ PING_MAX_LOSS_PCT = 10.0
 UMOUNT_TRIES = 4
 HEALTH_WAIT_S = 300
 STOP_TIMEOUT_S = 25
+STOP_RETRY_S = 180  # after `docker stop` fails: how long to wait for the process to leave
+NFS_PROBE_MAX_S = 20  # preflight: a stat on the NFS mount must answer within this time
 
 
 @dataclass(frozen=True)
@@ -259,20 +268,95 @@ def ping_loss(host: Host, ip: str) -> float:
     return float(m.group(1))
 
 
+def container_id(host: Host, name: str) -> str:
+    cid = ssh_ok(host, f"docker inspect -f '{{{{.Id}}}}' {shlex.quote(name)}").strip()
+    if not re.fullmatch(r"[0-9a-f]{64}", cid):
+        raise Fail(f"{host.name}: unexpected container id for {name}: {cid!r}")
+    return cid
+
+
+def container_running(host: Host, name: str) -> bool:
+    return ssh_run(host, f"docker inspect -f '{{{{.State.Running}}}}' {shlex.quote(name)}").stdout.strip() == "true"
+
+
+def cgroup_procs(host: Host, cid: str) -> int:
+    r = ssh_run(host, f"{SUDO} cat /sys/fs/cgroup/system.slice/docker-{cid}.scope/cgroup.procs 2>/dev/null | wc -l")
+    return int(r.stdout.strip() or 0)
+
+
+def is_wedged(host: Host, name: str) -> bool:
+    """Docker says running, but no process is left in the cgroup. Checked twice, 6 s apart."""
+    if not container_running(host, name):
+        return False
+    cid = container_id(host, name)
+    if cgroup_procs(host, cid) != 0:
+        return False
+    time.sleep(6)
+    return container_running(host, name) and cgroup_procs(host, cid) == 0
+
+
+def clear_stale_runtime_dirs(host: Host, cid: str) -> None:
+    for d in (f"/run/containerd/io.containerd.runtime.v2.task/moby/{cid}", f"/run/docker/runtime-runc/moby/{cid}"):
+        ssh_run(host, f"{SUDO} test -e {d} && {SUDO} rm -rf {d}")
+
+
+def heal_wedged(host: Host, name: str) -> None:
+    """Kill the stale shim of a container that has no process left, and clear its runtime state."""
+    cid = container_id(host, name)
+    if cgroup_procs(host, cid) != 0:
+        raise Fail(f"{host.name}: {name} still has a process. Not touching its shim")
+    pids = ssh_run(host, f"ps -eo pid,cmd | grep containerd-shim-runc-v2 | grep {cid[:20]} | grep -v grep | awk '{{print $1}}'").stdout.split()
+    for p in pids:
+        ssh_run(host, f"{SUDO} kill -9 {int(p)}")
+    log(f"    healing wedged container {name}: killed shim {','.join(pids) or 'none found'}")
+    for _ in range(12):
+        if not container_running(host, name):
+            break
+        time.sleep(5)
+    clear_stale_runtime_dirs(host, cid)
+
+
+def nfs_probe_seconds(host: Host) -> float:
+    t0 = time.time()
+    ssh_run(host, "timeout 60 stat /nfs/dockermaster/docker >/dev/null 2>&1", timeout=90)
+    return time.time() - t0
+
+
 def stop_containers(host: Host, names: list[str]) -> None:
     for n in reversed(start_order(names)):
-        r = ssh_run(host, f"docker stop -t {STOP_TIMEOUT_S} {shlex.quote(n)}", timeout=STOP_TIMEOUT_S + 60)
-        log(f"    stop {n}: {'ok' if r.returncode == 0 else 'rc=' + str(r.returncode) + ' ' + (r.stderr or '').strip()[:100]}")
-        if r.returncode != 0:
-            state = ssh_run(host, f"docker inspect -f '{{{{.State.Running}}}}' {shlex.quote(n)}").stdout.strip()
-            if state == "true":
-                raise Fail(f"{host.name}: container {n} would not stop")
+        r = ssh_run(host, f"docker stop -t {STOP_TIMEOUT_S} {shlex.quote(n)}", timeout=STOP_TIMEOUT_S + 90)
+        if r.returncode == 0:
+            log(f"    stop {n}: ok")
+            continue
+        log(f"    stop {n}: rc={r.returncode} {(r.stderr or '').strip()[:90]}. Waiting for it to leave (up to {STOP_RETRY_S}s)")
+        deadline = time.time() + STOP_RETRY_S
+        while time.time() < deadline:
+            if not container_running(host, n):
+                log(f"    stop {n}: stopped after waiting")
+                break
+            if is_wedged(host, n):
+                heal_wedged(host, n)
+                log(f"    stop {n}: healed. Docker now reports it as stopped: {not container_running(host, n)}")
+                break
+            time.sleep(10)
+        else:
+            raise Fail(f"{host.name}: container {n} would not stop within {STOP_RETRY_S}s")
 
 
 def start_containers(host: Host, names: list[str]) -> None:
     for n in start_order(names):
+        if is_wedged(host, n):
+            heal_wedged(host, n)
+        if container_running(host, n):
+            log(f"    start {n}: already running")
+            continue
         r = ssh_run(host, f"docker start {shlex.quote(n)}")
-        log(f"    start {n}: {'ok' if r.returncode == 0 else 'rc=' + str(r.returncode) + ' ' + (r.stderr or '').strip()[:100]}")
+        err = (r.stderr or "").strip()
+        if r.returncode != 0 and ("file exists" in err or "already exists" in err):
+            clear_stale_runtime_dirs(host, container_id(host, n))
+            r = ssh_run(host, f"docker start {shlex.quote(n)}")
+            err = (r.stderr or "").strip()
+        log(f"    start {n}: {'ok' if r.returncode == 0 else 'rc=' + str(r.returncode) + ' ' + err[:120]}")
         time.sleep(4)
 
 
@@ -360,6 +444,10 @@ def apply_host(host: Host) -> int:
     log(f"  preflight: full-size ping loss to {srv}: {loss:.0f}%")
     if loss > PING_MAX_LOSS_PCT:
         raise Fail(f"{host.name}: ping loss to {srv} is {loss:.0f}% (limit {PING_MAX_LOSS_PCT:.0f}%). Nothing was changed")
+    probe = nfs_probe_seconds(host)
+    log(f"  preflight: a stat on /nfs/dockermaster answered in {probe:.1f}s")
+    if probe > NFS_PROBE_MAX_S:
+        raise Fail(f"{host.name}: the NFS mount answers too slowly ({probe:.0f}s, limit {NFS_PROBE_MAX_S}s). Nothing was changed")
     names = nfs_containers(host)
     log(f"  containers to restart ({len(names)}): {', '.join(start_order(names))}")
     live_fstab = ssh_ok(host, f"cat {FSTAB}")
