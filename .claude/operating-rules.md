@@ -82,6 +82,7 @@ Every change goes through a declarative source in the repo, then a tool applies 
 | VM guest network (netplan) | `hosts/<vm>/etc/netplan/*.yaml` | `scripts/sync-guest-netplan.py --guest <vm> --apply` |
 | MinIO service accounts (per site) | `minio/service-accounts.json`, `minio/policies/*.json` | `scripts/sync-minio-service-accounts.py --site <m1\|m2> --apply` |
 | Docker host NFS mounts | `hosts/<host>/etc/nfs-mounts.fstab` | `scripts/sync-nfs-mounts.py --host <dm\|ds-1\|ds-2> --apply` |
+| Proxmox NFS mounts | `hosts/proxmox-nfs-storage.json` | `scripts/sync-proxmox-nfs-storage.py --apply` |
 
 **Never** SSH in and edit `config.xml`, run `write_config` by hand (the repo's DHCP writer in rule 9 is the one
 exception), hand-place a cron/script,

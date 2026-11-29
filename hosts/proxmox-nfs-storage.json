@@ -1,0 +1,14 @@
+{
+  "_comment": "Proxmox NFS mounts from the NAS. Managed by scripts/sync-proxmox-nfs-storage.py. Use 192.168.1.50, never 192.168.2.50. See docs/operations/nfs-mounts.md.",
+  "fstab": [
+    {
+      "line": "192.168.1.50:/volume2/shared/80.Backups/XenServer /mnt/backups  nfs4 defaults 0 0",
+      "mountpoint": "/mnt/backups"
+    }
+  ],
+  "server": "192.168.1.50",
+  "storages": [
+    "pve-backups",
+    "pve-servers-shared"
+  ]
+}
