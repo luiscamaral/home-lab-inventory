@@ -382,7 +382,7 @@ resource "portainer_stack" "github_runner" {
 
 # ──────────────────────────────────────────────
 # GitHub Runner for tbiot2/CraftAudible → dockerserver-1
-# Ephemeral runner for the Linux CI jobs of CraftAudible — PAT from Vault
+# Stateful runner for the Linux CI jobs of CraftAudible — PAT and mbx key from Vault
 # ──────────────────────────────────────────────
 resource "portainer_stack" "github_runner_craftaudible" {
   name            = "github-runner-craftaudible"
@@ -395,6 +395,16 @@ resource "portainer_stack" "github_runner_craftaudible" {
   env {
     name  = "GITHUB_TOKEN"
     value = data.vault_kv_secret_v2.github_runner_craftaudible.data["github_token"]
+  }
+
+  env {
+    name  = "MBX_ACCESS_KEY"
+    value = data.vault_kv_secret_v2.mbx_craftaudible.data["access_key"]
+  }
+
+  env {
+    name  = "MBX_SECRET_KEY"
+    value = data.vault_kv_secret_v2.mbx_craftaudible.data["secret_key"]
   }
 }
 

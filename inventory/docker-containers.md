@@ -296,11 +296,13 @@
   - Volumes: `/var/run/docker.sock`, `/nfs/dockermaster/Docker` (read-only)
   - Purpose: Self-hosted GitHub Actions runner for CI/CD
 
-- `github-runner-craftaudible` — `myoung34/github-runner:2.338.2-ubuntu-noble`
-  - Network: default bridge (no static IP)
+- `github-runner-craftaudible` — `homelab/github-runner-craftaudible:2.338.2-rust1.100.0-mbx1.31.0`
+  - Image: built from the stack's inline Dockerfile on `myoung34/github-runner:2.338.2-ubuntu-noble`
+  - Network: `docker-servers-net` (192.168.59.53)
   - Volumes: `/var/run/docker.sock`, `/nfs/dockermaster/docker/github-runner-craftaudible/work` (same path inside)
-  - Purpose: Ephemeral runner for the Linux CI jobs of `tbiot2/CraftAudible`
+  - Purpose: Stateful runner for the Linux CI jobs of `tbiot2/CraftAudible`
     (labels `self-hosted,linux,x64,lab,craftaudible`). Token: Vault `secret/homelab/github-runner-craftaudible`.
+    mbx build cache: local in the container (capped at 10 GiB), remote in MinIO bucket `mbx-craftaudible`.
 
 - **rundeck** — `zot.d.lcamaral.com/homelab/la-rundeck:latest` (switched from registry.cf on 2026-11-08)
   - Network: `docker-servers-net` (192.168.59.22)
@@ -487,6 +489,7 @@
 | .48 | rproxy-2 (edge 2/3) | ds-1 |
 | .49 | rproxy-3 (edge 3/3) | ds-2 |
 | .50 | pihole-2 | ds-1 |
+| .53 | `github-runner-craftaudible` | ds-1 |
 | .54 | keycloak-db-1 | ds-1 |
 | .60 | nomad_admin | ds-2 |
 | .61 | nomad_dozzle | ds-2 |
