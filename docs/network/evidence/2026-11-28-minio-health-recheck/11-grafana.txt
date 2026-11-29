@@ -7,12 +7,12 @@ now=2026-11-28T23:35:38Z
 status=running health=unhealthy streak=315 started=2026-11-22T16:21:26.291281705Z
 data volume: /var/lib/docker/volumes/grafana_grafana_data/_data
 grafana pid=860598  process states (count by state):
-      1 Ssl 
+      1 Ssl
 threads in D state under grafana: 4
 container cpu/mem: 1.50% cpu, 375.5MiB / 1GiB
 grafana.db: 6176768 bytes
 NFS 4KB direct reads of grafana.db x20: rc=1 avg_ms=1166
-wal/journal files: grafana.db-journal 
+wal/journal files: grafana.db-journal
 -- grafana log, last 6 lines (shortened):
 logger=plugins.update.checker t=2026-11-28T23:34:47.115231486Z level=info msg="Update check succeeded" duration=162.589878ms
 logger=plugins.update.checker t=2026-11-28T23:34:47.115468497Z level=info msg="flag evaluation succeeded" flag="{Value:false EvaluationDetails:{FlagKey:pluginsAutoUpdate FlagType:bool ResolutionDetail

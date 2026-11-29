@@ -16,10 +16,9 @@ nomad_eval_reranker|Exited (139) 13 days ago
 -- NFS mounts (device mountpoint options):
 tnas:/volume2/shared/02.Books/032.eBooks/calibre /nfs/calibre
 tnas:/volume2/servers/dockermaster /nfs/dockermaster
-vers=4.1 hard proto=tcp timeo=60 retrans=5 addr=192.168.48.46 addr=192.168.2.50 
+vers=4.1 hard proto=tcp timeo=60 retrans=5 addr=192.168.48.46 addr=192.168.2.50
 tnas resolves to: 192.168.2.50
 -- systemd: degraded
 ● motd-news.service loaded failed failed Message of the Day
 -- docker daemon.json:
 {  "live-restore": true,  "log-driver": "json-file",  "log-opts": {    "max-file": "3",    "max-size": "50m"  },  "registry-mirrors": [    "https://hub.d.lcamaral.com"  ]}
-

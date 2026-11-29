@@ -5,14 +5,14 @@
 
 == m1:  Uptime: 6 days ; Version: 2025-09-07T16:13:09Z; Drives: 1/1 OK ;│ Pool │ Drives Usage │ Erasure stripe size │ Erasure sets │;732 GiB Used, 8 Buckets, 27,530 Objects, 56,225 Versions, 21,709 Delete Markers;
 == m2:  Uptime: 1 day ; Version: 2025-09-07T16:13:09Z; Drives: 1/1 OK ;│ Pool │ Drives Usage │ Erasure stripe size │ Erasure sets │;285 GiB Used, 8 Buckets, 10,198 Objects, 17,029 Versions, 11 Delete Markers;
-== config drive: drive max_timeout=30s 
+== config drive: drive max_timeout=30s
 == replicate info m1:
 SiteReplication enabled for:
 
-Deployment ID                        | Site Name       | Endpoint                                       | Sync | Bandwidth  | ILM Expiry Replication  
-                                     |                 |                                                |      | Per Bucket |                         
-2389fe85-18cd-4260-91b4-7bfe4a888535 | m1              | http://192.168.59.17:9000                      |      | N/A        | false                   
-1f9c182e-69b5-4b11-9e06-64378db02b45 | m2              | http://192.168.59.37:9000                      |      | N/A        | false                   
+Deployment ID                        | Site Name       | Endpoint                                       | Sync | Bandwidth  | ILM Expiry Replication
+                                     |                 |                                                |      | Per Bucket |
+2389fe85-18cd-4260-91b4-7bfe4a888535 | m1              | http://192.168.59.17:9000                      |      | N/A        | false
+1f9c182e-69b5-4b11-9e06-64378db02b45 | m2              | http://192.168.59.37:9000                      |      | N/A        | false
 == replicate status m1:
 == buckets m1:
 [2026-06-08 19:36:44 MDT]     0B firmware/

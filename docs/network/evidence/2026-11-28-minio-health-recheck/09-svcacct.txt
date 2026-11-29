@@ -7,5 +7,5 @@
   m1 HTTP 200
   m2 HTTP 403
 == thanos S3 account, vault endpoint field = [192.168.59.17:9000] bucket=[thanos]
-  m1: {     "IsTruncated": true, 
-  m2:  An error occurred (InvalidAccessKeyId) when calling the ListObjectsV2 operation: The Access Key Id you provided does not exist in our records. 
+  m1: {     "IsTruncated": true,
+  m2:  An error occurred (InvalidAccessKeyId) when calling the ListObjectsV2 operation: The Access Key Id you provided does not exist in our records.

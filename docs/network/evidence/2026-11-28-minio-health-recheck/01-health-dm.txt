@@ -15,11 +15,10 @@ zot-auth-init|Exited (0) 2 weeks ago
 tnas:/volume2/servers/dockermaster /nfs/dockermaster
 tnas:/volume2/shared/02.Books/032.eBooks/calibre /nfs/calibre
 tnas:/volume2/servers/dockermaster/docker/grafana/data /var/lib/docker/volumes/grafana_grafana_data/_data
-vers=4.1 hard proto=tcp timeo=60 retrans=5 addr=192.168.48.44 addr=192.168.2.50 
+vers=4.1 hard proto=tcp timeo=60 retrans=5 addr=192.168.48.44 addr=192.168.2.50
 tnas resolves to: 192.168.2.50
 -- systemd: degraded
 ● motd-news.service         loaded failed failed Message of the Day
 ● snap.lxd.activate.service loaded failed failed Service for snap application lxd.activate
 -- docker daemon.json:
 {  "live-restore": true,  "log-driver": "json-file",  "log-opts": {    "max-file": "3",    "max-size": "50m"  },  "registry-mirrors": [    "https://hub.d.lcamaral.com"  ]}
-
