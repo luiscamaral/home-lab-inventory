@@ -33,6 +33,11 @@ Modes:
     If step 4 or 5 fails, the script restores the old fstab, remounts the old address and restarts the
     containers. A failure after the containers started exits non-zero and leaves the host as it is.
 
+WHICH CONTAINERS COUNT (found 2026-11-29): any container whose mount namespace holds an NFS mount from the NAS, not
+only those that bind a /nfs path. cadvisor and node-exporter bind the whole host filesystem with rslave, so each carries a
+copy of the NFS mounts. Linux refuses to unmount a mount while a propagated copy is busy. The first apply on ds-1 failed
+for this reason: "could not unmount /nfs/dockermaster". The tool reads /proc/<pid>/mountinfo of every container.
+
 WEDGED CONTAINERS (found 2026-11-29): while the NFS mount stalls, a container with in-flight NFS I/O may not
 stop. `docker stop` then fails with "did not receive an exit event". The container can end up with no process in
 its cgroup, but its containerd shim still runs, so Docker lists it as running and cannot stop or start it. The tool
@@ -208,7 +213,18 @@ def nfs_containers(host: Host) -> list[str]:
                     uses = True
         if uses:
             names.append(c["Name"].lstrip("/"))
-    return sorted(names)
+    return sorted(set(names) | set(namespace_holders(host)))
+
+
+def namespace_holders(host: Host) -> list[str]:
+    """Running containers whose mount namespace holds an NFS mount. This includes monitors that bind `/` with rslave."""
+    script = (
+        "docker ps --format '{{.Names}}' | while read n; do "
+        "p=$(docker inspect -f '{{.State.Pid}}' \"$n\" 2>/dev/null); [ -n \"$p\" ] && [ \"$p\" != 0 ] || continue; "
+        f"c=$({SUDO} grep -c -E ' - nfs4? ' /proc/$p/mountinfo 2>/dev/null); "
+        "[ \"${c:-0}\" -gt 0 ] && echo \"$n\"; done; true"
+    )
+    return sorted(ssh_ok(host, "bash -s", stdin=script).split())
 
 
 def start_order(names: list[str]) -> list[str]:
@@ -361,16 +377,24 @@ def start_containers(host: Host, names: list[str]) -> None:
 
 
 def umount_all_nas(host: Host) -> None:
-    """Unmount every NFS mount (deepest first). Retry a busy mount a few times."""
+    """Unmount every NFS mount (deepest first). Retry a busy mount a few times and log why it failed."""
+    last: dict[str, str] = {}
     for _ in range(UMOUNT_TRIES):
         mounts = sorted((m["mountpoint"] for m in live_mounts(host)), key=lambda p: -p.count("/"))
         if not mounts:
             return
         for mp in mounts:
-            ssh_run(host, f"{SUDO} umount {shlex.quote(mp)}", timeout=120)
+            r = ssh_run(host, f"{SUDO} umount {shlex.quote(mp)}", timeout=120)
+            if r.returncode != 0:
+                last[mp] = (r.stderr or r.stdout).strip()[:160]
         time.sleep(3)
     left = [m["mountpoint"] for m in live_mounts(host)]
     if left:
+        for mp in left:
+            log(f"    umount {mp}: {last.get(mp, 'no error text')}")
+        holders = ssh_run(host, f"{SUDO} fuser -vm {shlex.quote(left[0])} 2>&1 | head -8").stdout.strip()
+        if holders:
+            log("    fuser says:\n      " + holders.replace("\n", "\n      "))
         raise Fail(f"{host.name}: could not unmount: {', '.join(left)}")
 
 
@@ -435,6 +459,9 @@ def restore_old(host: Host, backup: str, names: list[str]) -> None:
     for mp in ("/nfs/dockermaster", "/nfs/calibre"):
         ssh_run(host, f"{SUDO} mount {mp}", timeout=120)
     start_containers(host, names)
+    if any(re.fullmatch(r"vault(-\d+)?", n) for n in names):
+        r = ssh_run(host, f"{SUDO} {UNSEAL}", timeout=240)
+        log(f"    vault unseal script after the rollback: rc={r.returncode}")
 
 
 def apply_host(host: Host) -> int:
