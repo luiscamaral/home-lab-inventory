@@ -3,7 +3,7 @@
 Sync the NAS address of the Proxmox NFS mounts.
 
 Source of truth: hosts/proxmox-nfs-storage.json
-Applies to:      the NFS storages in /etc/pve/storage.cfg (`pvesm set <id> --server`) and the NFS lines in /etc/fstab.
+Applies to:      the `server` of the NFS storages in /etc/pve/storage.cfg and the NFS lines in /etc/fstab.
 
 Modes:
 
@@ -14,7 +14,7 @@ Modes:
 --apply:
     1. gate: no vzdump or restore is running, and full-size pings to the new address lose at most 10 percent
     2. back up /etc/fstab and /etc/pve/storage.cfg (to /var/backups on the node)
-    3. `pvesm set <id> --server <new>` for each storage, and replace the fstab line
+    3. rewrite the `server` line of each storage in /etc/pve/storage.cfg (`pvesm set` cannot change it), and replace the fstab line
     4. unmount EVERY NAS mount, then mount again. PVE mounts its storages when it uses them
     5. check that each mount shows the new addr= and that the node connects only to the new address
     If a step fails, the old config is restored and mounted again.
@@ -123,11 +123,23 @@ def apply(spec: dict) -> int:
         raise Fail(f"ping loss to {new} is {loss.group(1) if loss else '?'}%. Nothing was changed")
     ts = time.strftime("%Y%m%d-%H%M%S")
     ok(f"{SUDO} mkdir -p /var/backups && {SUDO} cp -p /etc/fstab /var/backups/fstab.bak-{ts} && {SUDO} cp -p /etc/pve/storage.cfg /var/backups/storage.cfg.bak-{ts}")
-    old_servers = dict(st["servers"])
     print(f"  backups: /var/backups/fstab.bak-{ts} and storage.cfg.bak-{ts}")
     try:
-        for s in spec["storages"]:
-            ok(f"{SUDO} pvesm set {shlex.quote(s)} --server {new}")
+        # `pvesm set` refuses to change `server` (a fixed parameter), so the server line is rewritten in storage.cfg.
+        cfg = ok(f"{SUDO} cat /etc/pve/storage.cfg")
+        out, cur = [], None
+        for line in cfg.splitlines():
+            m = re.match(r"^nfs:\s+(\S+)", line)
+            if m:
+                cur = m.group(1)
+            elif re.match(r"^[a-z]+:", line):
+                cur = None
+            elif cur in spec["storages"] and line.strip().startswith("server"):
+                line = re.sub(r"server\s+\S+", f"server {new}", line)
+            out.append(line)
+        w0 = subprocess.run([*SSH, f"{SUDO} tee /etc/pve/storage.cfg >/dev/null"], input="\n".join(out) + "\n", text=True, capture_output=True, check=False)
+        if w0.returncode != 0:
+            raise Fail(f"writing storage.cfg failed: {w0.stderr.strip()[:150]}")
         fstab = st["fstab"]
         for f in spec["fstab"]:
             fstab = "\n".join(f["line"] if (len(l.split()) >= 3 and l.split()[1] == f["mountpoint"] and l.split()[2].startswith("nfs")) else l for l in fstab.splitlines()) + "\n"
@@ -148,8 +160,7 @@ def apply(spec: dict) -> int:
         return 0
     except Fail as e:
         print(f"  FAILED: {e}\n  ROLLBACK")
-        for s, srv in old_servers.items():
-            run(f"{SUDO} pvesm set {shlex.quote(s)} --server {srv}")
+        run(f"{SUDO} cp /var/backups/storage.cfg.bak-{ts} /etc/pve/storage.cfg")
         run(f"{SUDO} cp -p /var/backups/fstab.bak-{ts} /etc/fstab")
         try:
             umount_all()
