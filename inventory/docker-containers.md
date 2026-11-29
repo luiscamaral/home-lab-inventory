@@ -296,6 +296,12 @@
   - Volumes: `/var/run/docker.sock`, `/nfs/dockermaster/Docker` (read-only)
   - Purpose: Self-hosted GitHub Actions runner for CI/CD
 
+- `github-runner-craftaudible` — `myoung34/github-runner:2.338.2`
+  - Network: default bridge (no static IP)
+  - Volumes: `/var/run/docker.sock`, `/nfs/dockermaster/docker/github-runner-craftaudible/work` (same path inside)
+  - Purpose: Ephemeral runner for the Linux CI jobs of `tbiot2/CraftAudible`
+    (labels `self-hosted,linux,x64,lab,craftaudible`). Token: Vault `secret/homelab/github-runner-craftaudible`.
+
 - **rundeck** — `zot.d.lcamaral.com/homelab/la-rundeck:latest` (switched from registry.cf on 2026-11-08)
   - Network: `docker-servers-net` (192.168.59.22)
   - Volumes: `/nfs/dockermaster/docker/rundeck/data`, `/var/run/docker.sock`
@@ -516,6 +522,7 @@ Authoritative list in `terraform/portainer/stacks.tf`:
 | `twingate-a`, `twingate-b` | ds-1, ds-2 |
 | `calibre` | ds-1 |
 | `github-runner` | ds-1 |
+| `github-runner-craftaudible` | ds-1 |
 | `rust-server` | ds-2 |
 | `nomad` | ds-2 |
 | `nomad-embedding-eval` | ds-2 |

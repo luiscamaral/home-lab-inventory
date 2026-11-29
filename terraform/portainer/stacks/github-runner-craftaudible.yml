@@ -1,0 +1,58 @@
+name: github-runner-craftaudible
+
+# Self-hosted GitHub Actions runner for tbiot2/CraftAudible (private repo, GitHub Team).
+# Runs the Linux CI jobs of CraftAudible: changes, workflows, deny, docs, rust.
+# The macOS packaging job stays on GitHub's hosted macos-26 runner.
+#
+# - EPHEMERAL: the runner takes one job, then exits and registers again on restart.
+#   One job cannot leave files or processes for the next.
+# - The Docker socket is mounted (owner's decision, 2026-11-28): cargo-deny-action is
+#   a Docker action. A job can control every container on dockerserver-1.
+# - The work folder sits on NFS at the same path inside and outside the container,
+#   so Docker actions started through the socket find the checkout.
+# - ACCESS_TOKEN: fine-grained PAT, tbiot2/CraftAudible only, Administration read/write.
+#   Vault: secret/homelab/github-runner-craftaudible (github_token).
+
+services:
+  runner:
+    # Same pin as github-runner.yml. GitHub refuses deprecated runner versions,
+    # so bump both stacks together.
+    image: myoung34/github-runner:2.338.2
+    container_name: github-runner-craftaudible
+    hostname: dockerserver-1-craftaudible
+    environment:
+      - RUNNER_NAME_PREFIX=ds1-craftaudible
+      - RANDOM_RUNNER_SUFFIX=true
+      - RUNNER_WORKDIR=/nfs/dockermaster/docker/github-runner-craftaudible/work
+      - RUNNER_GROUP=default
+      - RUNNER_SCOPE=repo
+      - LABELS=self-hosted,linux,x64,lab,craftaudible
+      - REPO_URL=https://github.com/tbiot2/CraftAudible
+      - ACCESS_TOKEN=${GITHUB_TOKEN}
+      - EPHEMERAL=true
+      - DISABLE_AUTO_UPDATE=true
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /nfs/dockermaster/docker/github-runner-craftaudible/work:/nfs/dockermaster/docker/github-runner-craftaudible/work
+    restart: always
+    security_opt:
+      - apparmor:unconfined
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+      com.docker.stack: "ci-cd"
+      com.docker.service: "github-runner-craftaudible"
+      portainer.autodeploy: "false"
+    deploy:
+      resources:
+        limits:
+          cpus: '6'
+          memory: 12G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+    healthcheck:
+      test: ["CMD", "pgrep", "-f", "Runner.Listener"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s

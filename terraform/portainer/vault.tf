@@ -41,6 +41,13 @@ data "vault_kv_secret_v2" "github_runner" {
   name  = "homelab/github-runner"
 }
 
+# Fine-grained PAT for the CraftAudible LAB runner: tbiot2/CraftAudible only,
+# Administration read/write. Made 2026-11-28.
+data "vault_kv_secret_v2" "github_runner_craftaudible" {
+  mount = "secret"
+  name  = "homelab/github-runner-craftaudible"
+}
+
 data "vault_kv_secret_v2" "rundeck" {
   mount = "secret"
   name  = "homelab/rundeck"
