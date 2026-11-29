@@ -132,9 +132,14 @@ sudo mount /nfs/dockermaster && sudo mount /nfs/calibre
 
 ## Not covered yet
 
-- Proxmox mounts the NAS at `192.168.2.50` in three places: `/mnt/pve/pve-backups`,
-  `/mnt/pve/pve-servers-shared` and `/mnt/backups`. They need their own change.
+- Proxmox: see the Proxmox section below.
 - The Docker volume `synology-search_nas-mount` sets `addr=192.168.2.50`. No container uses it, and its stack is
   not in this repo.
 - The name `tnas` still resolves to `192.168.2.50` in `/etc/hosts` on the Docker hosts and on the Mac.
   Mount by address, as the source file does.
+
+## Proxmox
+
+The Proxmox node mounts the NAS in three places: the storages `pve-backups` and `pve-servers-shared`, and `/mnt/backups`.
+The source is `hosts/proxmox-nfs-storage.json`. Apply it with `scripts/sync-proxmox-nfs-storage.py --apply`.
+It refuses to run while a `vzdump` or a restore runs. No guest has a disk on these storages.
