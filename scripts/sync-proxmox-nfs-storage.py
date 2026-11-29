@@ -74,7 +74,7 @@ def state(spec: dict) -> dict:
         mounts.append({"device": dev, "mountpoint": mp, "addr": m.group(1) if m else ""})
     conns = sorted({c.rsplit(":", 1)[0] for c in ok("ss -Htn state established '( dport = :2049 )' | awk '{print $4}'").split()})
     return {"servers": servers, "mounts": mounts, "conns": conns, "fstab": ok("cat /etc/fstab"),
-            "busy": int(ok("ps -eo cmd | grep -c -E '[v]zdump|[q]mrestore'").strip() or 0)}
+            "busy": int(ok("ps -eo comm | grep -c -E '^(vzdump|qmrestore)$' || true").strip() or 0)}
 
 
 def report(spec: dict) -> bool:
