@@ -297,7 +297,8 @@
   - Purpose: Self-hosted GitHub Actions runner for CI/CD
 
 - `github-runner-craftaudible` — `homelab/github-runner-craftaudible:2.338.2-rust1.100.0-mbx1.31.0`
-  - Image: built from the stack's inline Dockerfile on `myoung34/github-runner:2.338.2-ubuntu-noble`
+  - Image: built on ds-1 from `dockerserver-1/docker/github-runner-craftaudible/Containerfile`
+    (on `myoung34/github-runner:2.338.2-ubuntu-noble`) by `build-craftaudible-runner-image.yml`
   - Network: `docker-servers-net` (192.168.59.53)
   - Volumes: `/var/run/docker.sock`, `/nfs/dockermaster/docker/github-runner-craftaudible/work` (same path inside)
   - Purpose: Stateful runner for the Linux CI jobs of `tbiot2/CraftAudible`
