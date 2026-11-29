@@ -1,5 +1,5 @@
 ### collected 2026-11-28T23:38:08Z UTC
-### source: curl, vault, Portainer API (commands/sweep.sh)
+### source: curl, vault, Portainer API (commands/sweep.sh.txt)
 ### scope: public endpoints, Vault raft, Portainer endpoints, runner
 ### note: read-only
 
