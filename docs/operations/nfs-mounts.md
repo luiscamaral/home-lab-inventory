@@ -78,6 +78,15 @@ Before and after each host, compare:
 
 Baseline on 2026-11-29 (10 minutes): dockermaster 73, ds-1 0, ds-2 80 messages.
 
+## Known failure: the unmount is busy
+
+On 2026-11-29 the first apply on ds-1 stopped every container that binds a `/nfs` path. Then the unmount failed.
+cadvisor and node-exporter bind the whole host filesystem with `rslave`. Each carries a copy of the NFS mounts.
+Linux refuses to unmount a mount while a propagated copy is busy.
+
+The tool now stops every container whose mount namespace holds an NFS mount. It reads `/proc/<pid>/mountinfo`.
+When an unmount fails, the tool logs the error and the `fuser` output.
+
 ## Known failure: a container that will not stop
 
 On 2026-11-29 the first apply on ds-2 stopped at `nomad_qdrant`. The NFS mount was stalling. The container had
