@@ -4,6 +4,12 @@ All AI agents (Claude Code, pi, Codex, Devin, sub-agents) must follow
 [`.claude/operating-rules.md`](.claude/operating-rules.md) before doing anything else.
 [`CLAUDE.md`](CLAUDE.md) has the project context.
 
+## GOLDEN RULE: no billable or new cloud resources without explicit acceptance
+
+Never add anything that can create a bill. Any new cloud-type resource, even a free one, needs the
+user's unambiguous yes for that named resource in the current session, and saved evidence first.
+Details: section 0 of [`.claude/operating-rules.md`](.claude/operating-rules.md).
+
 ## RULE #1 — PR → merge → apply from `main`
 
 1. Branch (worktree) from an up-to-date `origin/main`.

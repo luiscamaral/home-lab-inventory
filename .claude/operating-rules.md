@@ -8,6 +8,27 @@ This file is the single source of truth — CLAUDE.md and AGENTS.md point here.
 **Applies to every AI agent and every session** (Claude Code, pi, Codex, Devin, sub-agents, …),
 including sessions already running when this rule was adopted (2026-11-08).
 
+## 0. GOLDEN RULE: no billable or new cloud resources without explicit acceptance
+
+User requirement, recorded 2026-11-28. It applies to every agent, every session, every project and
+the user scope. It ranks above every other rule in this file. Break-glass does not cover it.
+
+- **Never add anything that can create a bill.** This includes a billing account link, a paid plan,
+  a trial, a marketplace item, a VM, a bucket, a database, a managed service, a paid API or a domain.
+- **Any new cloud-type resource needs acceptance, even when it is free.** Examples: a cloud project,
+  an enabled API, an OAuth client, a service account, an Apps Script project, a tunnel, a bucket,
+  a SaaS account or an API key.
+- **Acceptance must be unambiguous and unmistakable.** Before you act, state the resource, the provider,
+  the account, the cost (free or billable, and why) and how to delete it. The user must name that
+  resource and say yes in the current session. "Go ahead", "do it all", silence, or approval of a
+  wider task do not count.
+- **Save evidence before you create it.** Write
+  `docs/operations/evidence/<date>-cloud-resource-<name>.md` with the request, the user's exact words
+  of acceptance, the time, the billing status check and the delete steps. Add it to the PR.
+- **If the resource can be billable, stop.** Do not create it. Ask for a separate acceptance of the cost.
+- **If you find a resource that was created without acceptance,** stop, report it with evidence,
+  and ask whether to keep it or delete it. Do not delete it without approval either.
+
 ## 1. RULE #1 — PR → merge → apply from `main`. No exceptions without explicit approval.
 Every change to this repo **and** every change to live infrastructure follows this order.
 No step may be skipped or reordered.
