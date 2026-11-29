@@ -1,0 +1,14 @@
+### collected 2026-11-28T23:16:03Z UTC
+### source: ssh pfsense (read-only): pf.sh
+### scope: pfSense pings to NAS addresses and hosts, ix0 fault counter delta
+### note: read-only; the only load is pings and small direct reads of one existing file
+
+host=pfsense.admin.lcamaral.com now=2026-11-28T23:16:04Z uptime=15 mins
+ping 1500B DF -> 192.168.2.50: 100 packets transmitted, 26.0% packet loss
+ping 1500B DF -> 192.168.0.50: 100 packets transmitted, 0.0% packet loss
+ping 1500B DF -> 192.168.1.50: 100 packets transmitted, 0.0% packet loss
+ping 1500B DF -> 192.168.48.45: 100 packets transmitted, 0.0% packet loss
+ping 1500B DF -> 192.168.48.46: 100 packets transmitted, 0.0% packet loss
+ping 1500B DF -> 192.168.48.44: 100 packets transmitted, 0.0% packet loss
+ix0:  media: Ethernet autoselect (10Gbase-Twinax <full-duplex,rxpause,txpause>); status: active;
+ix0 remote_faults: 407710 -> 407919 over 30s (delta 209)  crc_errs=0 local_faults=31

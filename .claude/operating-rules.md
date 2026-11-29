@@ -81,6 +81,7 @@ Every change goes through a declarative source in the repo, then a tool applies 
 | pfSense DHCP reservations | `pfsense/dhcp-static-mappings.yml` | `scripts/sync-pfsense-dhcp-static-mappings.py` (PHP writer; see rule 9) |
 | VM guest network (netplan) | `hosts/<vm>/etc/netplan/*.yaml` | `scripts/sync-guest-netplan.py --guest <vm> --apply` |
 | MinIO service accounts (per site) | `minio/service-accounts.json`, `minio/policies/*.json` | `scripts/sync-minio-service-accounts.py --site <m1\|m2> --apply` |
+| Docker host NFS mounts | `hosts/<host>/etc/nfs-mounts.fstab` | `scripts/sync-nfs-mounts.py --host <dm\|ds-1\|ds-2> --apply` |
 
 **Never** SSH in and edit `config.xml`, run `write_config` by hand (the repo's DHCP writer in rule 9 is the one
 exception), hand-place a cron/script,
@@ -111,6 +112,12 @@ homelab. Do **not** suggest, offer, or recommend moving any service's data off N
 disk or anywhere else) unless the user explicitly instructs it. When something is I/O-slow,
 treat NFS latency/saturation as a given and solve *within* that constraint — concurrency,
 batching, indexing, or scheduling — never by relocating storage.
+
+**NAS address.** Mount the NAS only through `192.168.1.50` (`bond0.10`). Never use `192.168.2.50`
+(`eth4.10`): it loses 26 to 36 percent of full-size frames behind switch port Te1/0/25. The source is
+`hosts/<host>/etc/nfs-mounts.fstab`. Apply it with `scripts/sync-nfs-mounts.py`. Read
+`docs/operations/nfs-mounts.md` first. A Linux NFS 4.1 client merges mounts of one NAS into one session,
+so a probe that mounts the new address while old mounts exist tests the old address.
 
 ## 8. Deliver the whole request. Do not wait for a side effect.
 Finish every deliverable the user named, in the order they gave. If they asked for a

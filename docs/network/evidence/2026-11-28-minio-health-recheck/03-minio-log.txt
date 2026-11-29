@@ -1,0 +1,15 @@
+### collected 2026-11-28T23:22:20Z UTC
+### source: ssh ds-1: docker inspect + minio-minio-1 json log (last 250 MB) + thanos-store logs
+### scope: MinIO drive-offline events and Thanos store errors
+### note: read-only; no secrets printed
+
+now=2026-11-28T23:22:20Z
+minio-1 container: started=2026-11-22T08:12:07.010011706Z restarts=1 health=healthy image=minio/minio:latest
+log size: 281 MB
+log range: 2026-11-06T03:56:14 -> 2026-11-28T23:21:44
+drive-offline events: 1612  back-online events: 1613  'drive is faulty' lines: 84
+probe stall length seen (s: count): {'30': 472, '30.0': 1140}
+offline events per UTC day: {'2026-11-06': 85, '2026-11-07': 60, '2026-11-08': 1, '2026-11-09': 16, '2026-11-10': 32, '2026-11-11': 22, '2026-11-12': 113, '2026-11-14': 8, '2026-11-15': 180, '2026-11-16': 205, '2026-11-17': 221, '2026-11-18': 109, '2026-11-20': 56, '2026-11-21': 202, '2026-11-22': 151, '2026-11-23': 53, '2026-11-24': 2, '2026-11-25': 1, '2026-11-27': 47, '2026-11-28': 48}
+offline events last 1h / 6h / 24h / 72h: 3 13 53 95
+last 5 offline events: ['2026-11-28T21:53:09', '2026-11-28T21:54:38', '2026-11-28T22:51:23', '2026-11-28T22:59:39', '2026-11-28T23:17:08']
+thanos-store 'syncing blocks failed': 1h=4 24h=73

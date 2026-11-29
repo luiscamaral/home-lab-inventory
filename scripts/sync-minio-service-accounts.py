@@ -20,7 +20,7 @@ Modes:
     scripts/sync-minio-service-accounts.py --site m2 --apply
 
 Each account is compared on: it exists, name, description, status on, no expiry, policy document.
-It is also tested for real: the thanos account lists the `thanos` bucket, and the metrics account
+It is also tested for real: the thanos account gets HTTP 200 from a signed HEAD on the `thanos` bucket, and the metrics account
 must get HTTP 200 from the Prometheus endpoint with the JWT stored in Vault. The secret key is
 not readable from MinIO, so the login test is the only proof that the keys match.
 
@@ -254,16 +254,16 @@ def diffs(acct: Account, live: dict) -> list[str]:
 # --------------------------------------------------------------------- login tests
 
 
-def sigv4_list_one(endpoint: str, access_key: str, secret_key: str, bucket: str, region: str = "us-east-1") -> tuple[bool, str]:
-    """Signed GET /<bucket>?list-type=2&max-keys=1. Return (ok, reason)."""
+def sigv4_head_bucket(endpoint: str, access_key: str, secret_key: str, bucket: str, region: str = "us-east-1") -> tuple[bool, str]:
+    """Signed HEAD /<bucket>. Return (ok, reason). MinIO answers 200 only when the key is valid and may list the bucket."""
     host = urllib.parse.urlparse(endpoint).netloc
     now = datetime.datetime.now(datetime.timezone.utc)
     amz_date, date = now.strftime("%Y%m%dT%H%M%SZ"), now.strftime("%Y%m%d")
     payload_hash = hashlib.sha256(b"").hexdigest()
-    query = "list-type=2&max-keys=1"
+    query = ""
     signed = "host;x-amz-content-sha256;x-amz-date"
     canonical = "\n".join([
-        "GET", f"/{bucket}", query,
+        "HEAD", f"/{bucket}", query,
         f"host:{host}", f"x-amz-content-sha256:{payload_hash}", f"x-amz-date:{amz_date}", "", signed, payload_hash,
     ])
     scope = f"{date}/{region}/s3/aws4_request"
@@ -275,7 +275,8 @@ def sigv4_list_one(endpoint: str, access_key: str, secret_key: str, bucket: str,
     k = _h(_h(_h(_h(("AWS4" + secret_key).encode(), date), region), "s3"), "aws4_request")
     sig = hmac.new(k, to_sign.encode(), hashlib.sha256).hexdigest()
     req = urllib.request.Request(
-        f"{endpoint}/{bucket}?{query}",
+        f"{endpoint}/{bucket}",
+        method="HEAD",
         headers={
             "x-amz-date": amz_date,
             "x-amz-content-sha256": payload_hash,
@@ -284,10 +285,10 @@ def sigv4_list_one(endpoint: str, access_key: str, secret_key: str, bucket: str,
     )
     try:
         with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT_S) as resp:
-            return resp.status == 200, f"listed bucket {bucket} (HTTP {resp.status})"
+            return resp.status == 200, f"HEAD bucket {bucket} (HTTP {resp.status})"
     except urllib.error.HTTPError as e:
-        m = re.search(r"<Code>([^<]+)</Code>", e.read().decode("utf-8", "replace"))
-        return False, f"HTTP {e.code} {m.group(1) if m else ''}".strip()
+        reason = {403: "key rejected or not allowed", 404: "bucket not found", 503: "IAM not ready"}.get(e.code, "")
+        return False, f"HTTP {e.code} {reason}".strip()
     except Exception as e:  # noqa: BLE001 - report any network failure as a failed test
         return False, f"{type(e).__name__}: {str(e)[:100]}"
 
@@ -296,9 +297,9 @@ def login_test(ctx: Ctx, site: str, acct: Account) -> tuple[bool, str]:
     ep = ctx.spec["sites"][site]["endpoint"]
     chk = acct.check
     if chk["type"] == "s3-list":
-        # A signed ListObjectsV2 for ONE key. `mc ls` would list the whole bucket, which has
-        # hundreds of thousands of entries and takes minutes.
-        return sigv4_list_one(ep, acct.access_key, acct.secret_key, chk["bucket"])
+        # A signed HEAD on the bucket. It needs a valid key and the list permission. It does not scan the
+        # bucket, which holds hundreds of thousands of entries and takes minutes on a slow drive.
+        return sigv4_head_bucket(ep, acct.access_key, acct.secret_key, chk["bucket"])
     if chk["type"] == "prometheus-jwt":
         jwt = vault_get(chk["jwt_vault_path"], ctx.vault)[chk["jwt_field"]]
         ctx.secrets.append(jwt)

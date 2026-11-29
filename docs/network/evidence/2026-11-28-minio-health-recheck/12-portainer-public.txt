@@ -1,0 +1,8 @@
+### collected 2026-11-28T23:38:08Z UTC
+### source: curl x3 to portainer.d.lcamaral.com
+### scope: intermittent timeout of the public Portainer URL
+### note: read-only
+
+  HTTP 000 25.005213s
+  HTTP 200 2.925516s
+  HTTP 200 0.058706s

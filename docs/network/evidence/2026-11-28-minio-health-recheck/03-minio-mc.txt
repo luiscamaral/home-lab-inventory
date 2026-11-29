@@ -1,0 +1,34 @@
+### collected 2026-11-28T23:24:46Z UTC
+### source: mc admin (mise mc RELEASE.2025-08-13)
+### scope: MinIO sites m1 (ds-1) and m2 (ds-2): drives, uptime, replication, drive timeout
+### note: read-only; credentials read from Vault into a temp mc config, never printed, deleted after
+
+== m1:  Uptime: 6 days ; Version: 2025-09-07T16:13:09Z; Drives: 1/1 OK ;│ Pool │ Drives Usage │ Erasure stripe size │ Erasure sets │;732 GiB Used, 8 Buckets, 27,530 Objects, 56,225 Versions, 21,709 Delete Markers;
+== m2:  Uptime: 1 day ; Version: 2025-09-07T16:13:09Z; Drives: 1/1 OK ;│ Pool │ Drives Usage │ Erasure stripe size │ Erasure sets │;285 GiB Used, 8 Buckets, 10,198 Objects, 17,029 Versions, 11 Delete Markers;
+== config drive: drive max_timeout=30s
+== replicate info m1:
+SiteReplication enabled for:
+
+Deployment ID                        | Site Name       | Endpoint                                       | Sync | Bandwidth  | ILM Expiry Replication
+                                     |                 |                                                |      | Per Bucket |
+2389fe85-18cd-4260-91b4-7bfe4a888535 | m1              | http://192.168.59.17:9000                      |      | N/A        | false
+1f9c182e-69b5-4b11-9e06-64378db02b45 | m2              | http://192.168.59.37:9000                      |      | N/A        | false
+== replicate status m1:
+== buckets m1:
+[2026-06-08 19:36:44 MDT]     0B firmware/
+[2026-04-11 23:49:42 MDT]     0B homelab/
+[2026-04-11 23:49:42 MDT]     0B obsidian/
+[2026-04-11 23:49:42 MDT]     0B testbucket2/
+[2026-06-16 15:40:39 MDT]     0B tfstate/
+[2026-04-24 16:09:19 MDT]     0B thanos/
+[2026-06-16 15:40:41 MDT]     0B thanos-k8s-lab/
+[2026-06-16 15:40:39 MDT]     0B velero-k8s-lab/
+== buckets m2:
+[2026-06-08 19:36:44 MDT]     0B firmware/
+[2026-04-11 23:49:42 MDT]     0B homelab/
+[2026-04-11 23:49:42 MDT]     0B obsidian/
+[2026-04-11 23:49:42 MDT]     0B testbucket2/
+[2026-06-16 15:40:39 MDT]     0B tfstate/
+[2026-04-24 16:09:19 MDT]     0B thanos/
+[2026-06-16 15:40:41 MDT]     0B thanos-k8s-lab/
+[2026-06-16 15:40:39 MDT]     0B velero-k8s-lab/

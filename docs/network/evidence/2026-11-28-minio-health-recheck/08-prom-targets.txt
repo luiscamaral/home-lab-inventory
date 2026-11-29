@@ -1,0 +1,8 @@
+### collected 2026-11-28T23:38:08Z UTC
+### source: Prometheus /api/v1/targets (commands/targets.py)
+### scope: targets that are down and their scrape errors
+### note: read-only
+
+active targets: 92 | down: 2
+  minio minio-2 | scrapeUrl: http://192.168.59.37:9000/minio/v2/metrics/cluster | since lastScrape: 2026-11-28T23:28:00 | duration: 0.0 s | error: server returned HTTP status 403 Forbidden
+  zot-meta-backup zot-1 | scrapeUrl: http://192.168.59.5:9199/metrics | since lastScrape: 2026-11-28T23:28:01 | duration: 0.0 s | error: Get "http://192.168.59.5:9199/metrics": dial tcp 192.168.59.5:9199: connect: connection refused

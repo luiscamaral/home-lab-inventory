@@ -1,0 +1,6 @@
+### collected 2026-11-28T23:22:20Z UTC
+### source: ssh dockermaster: NFS 4KB read probe, 5 reads
+### scope: dockermaster NFS latency (re-run of the probe cut off earlier)
+### note: read-only; no secrets printed
+
+now=2026-11-28T23:24:21Z NFS 4KB direct reads x5: rc=124 avg_ms_per_read=24007

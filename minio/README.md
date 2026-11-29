@@ -30,8 +30,9 @@ scripts/sync-minio-service-accounts.py --site m2 --apply
 ```
 
 The script compares each account with the source file. It also runs a real login test, because MinIO does not
-reveal secret keys. The `thanos` account must list the `thanos` bucket. The `metrics` account must get HTTP 200
-from the Prometheus endpoint with the JWT in `secret/homelab/minio/metrics_jwt`.
+reveal secret keys. The `thanos` account must get HTTP 200 from a signed `HEAD` on the `thanos` bucket.
+The `metrics` account must get HTTP 200 from the Prometheus endpoint. It uses the JWT in
+`secret/homelab/minio/metrics_jwt`.
 
 ## Add or change an account
 

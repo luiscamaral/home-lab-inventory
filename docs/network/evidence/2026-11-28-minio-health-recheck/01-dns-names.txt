@@ -1,0 +1,8 @@
+### collected 2026-11-28T23:15:38Z UTC
+### source: dig @192.168.32.33 and ssh by name
+### scope: does the Mac resolve the Docker host names
+### note: read-only; no secrets printed
+
+dockerserver-1 dig@pfsense: []  dscacheutil: [192.168.48.45]
+dockerserver-2 dig@pfsense: []  dscacheutil: [192.168.48.46]
+dockermaster dig@pfsense: []  dscacheutil: [192.168.48.44]

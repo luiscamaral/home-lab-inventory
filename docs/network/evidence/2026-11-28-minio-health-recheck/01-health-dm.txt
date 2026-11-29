@@ -1,0 +1,24 @@
+### collected 2026-11-28T23:15:38Z UTC
+### source: ssh dm (by IP, host key pinned via HostKeyAlias): bash health.sh
+### scope: containers, disk, NFS mounts, systemd, docker daemon.json
+### note: read-only; no secrets printed
+
+host=dockermaster now=2026-11-28T23:15:39Z uptime=up 6 days, 15 hours, 6 minutes
+containers running/all: 24/25
+unhealthy: 2  restarting: 0
+-- containers not healthy, restarting, or exited:
+grafana-grafana-1|Up 6 days (unhealthy)
+zot-meta-backup|Up 6 days (unhealthy)
+zot-auth-init|Exited (0) 2 weeks ago
+-- disk /: 43G/118G (39%)
+-- NFS mounts (device mountpoint options):
+tnas:/volume2/servers/dockermaster /nfs/dockermaster
+tnas:/volume2/shared/02.Books/032.eBooks/calibre /nfs/calibre
+tnas:/volume2/servers/dockermaster/docker/grafana/data /var/lib/docker/volumes/grafana_grafana_data/_data
+vers=4.1 hard proto=tcp timeo=60 retrans=5 addr=192.168.48.44 addr=192.168.2.50
+tnas resolves to: 192.168.2.50
+-- systemd: degraded
+● motd-news.service         loaded failed failed Message of the Day
+● snap.lxd.activate.service loaded failed failed Service for snap application lxd.activate
+-- docker daemon.json:
+{  "live-restore": true,  "log-driver": "json-file",  "log-opts": {    "max-file": "3",    "max-size": "50m"  },  "registry-mirrors": [    "https://hub.d.lcamaral.com"  ]}
