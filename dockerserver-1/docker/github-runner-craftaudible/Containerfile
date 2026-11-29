@@ -1,6 +1,9 @@
 # Image of the CraftAudible LAB runner (stack terraform/portainer/stacks/github-runner-craftaudible.yml).
 # Built on dockerserver-1 by .github/workflows/build-craftaudible-runner-image.yml, on a push to main.
 # Portainer cannot build a Compose `build:` through its agent (PR #218), so the stack uses this tag.
+# Named Containerfile, not Dockerfile, on purpose: build-multi-type-images.yml builds every
+# `Dockerfile` on main and pushes it to ghcr.io. This image must stay local (no new cloud package,
+# golden rule). Lint it by hand: `hadolint Containerfile`.
 #
 # Same runner version as github-runner.yml. GitHub refuses deprecated runner versions, so bump both
 # stacks together, and the tag in the workflow and in the stack.

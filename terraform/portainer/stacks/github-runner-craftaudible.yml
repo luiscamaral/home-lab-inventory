@@ -4,7 +4,7 @@ name: github-runner-craftaudible
 # Runs the Linux CI jobs of CraftAudible: changes, workflows, deny, docs, rust.
 # The macOS packaging job stays on GitHub's hosted macos-26 runner.
 #
-# - Custom image (dockerserver-1/docker/github-runner-craftaudible/Dockerfile, built on ds-1 by
+# - Custom image (dockerserver-1/docker/github-runner-craftaudible/Containerfile, built on ds-1 by
 #   a workflow): the Ubuntu packages of the Rust job, Rust 1.100.0 and mbx are already in it,
 #   so a job installs nothing. Portainer cannot build it itself (PR #218).
 # - Stateful (EPHEMERAL=false, owner's decision 2026-11-28): the runner keeps its checkout,
@@ -28,7 +28,7 @@ networks:
 services:
   runner:
     # Built on ds-1 by .github/workflows/build-craftaudible-runner-image.yml from
-    # dockerserver-1/docker/github-runner-craftaudible/Dockerfile. Local only: never pull it.
+    # dockerserver-1/docker/github-runner-craftaudible/Containerfile. Local only: never pull it.
     image: homelab/github-runner-craftaudible:2.338.2-rust1.100.0-mbx1.31.0
     pull_policy: never
     container_name: github-runner-craftaudible

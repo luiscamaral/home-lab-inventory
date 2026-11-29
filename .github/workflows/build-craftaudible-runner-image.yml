@@ -33,7 +33,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Build
-        run: docker build --pull -t "$IMAGE" dockerserver-1/docker/github-runner-craftaudible
+        run: docker build --pull -t "$IMAGE" -f dockerserver-1/docker/github-runner-craftaudible/Containerfile dockerserver-1/docker/github-runner-craftaudible
       - name: Check the tools in the image
         run: |
           docker run --rm --entrypoint sh "$IMAGE" -c \
