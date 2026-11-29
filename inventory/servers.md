@@ -85,8 +85,8 @@ See [the full assessment](../docs/operations/2026-11-18-proxmox-assessment.md) f
 - **Type**: Synology NAS (DS1522+, DSM 7.4.1)
 - **Network Interfaces**:
   - `eth0`: 192.168.0.50
-  - `bond0.10`: 192.168.1.50
-  - `eth4.10`: 192.168.2.50 (NFS storage interface)
+  - `bond0.10`: 192.168.1.50 (the NFS address for every client, since 2026-11-29)
+  - `eth4.10`: 192.168.2.50 (do not use for NFS: it loses 26 to 36 percent of full-size frames)
 - **Hardware**:
   - **CPU**: AMD Ryzen Embedded R1600 / 4 CPUs
   - **RAM**: 7.7 GiB (supports up to 32 GB ECC DDR4)

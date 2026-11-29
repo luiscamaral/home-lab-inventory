@@ -1,0 +1,8 @@
+# NFS mounts from the NAS. Managed by scripts/sync-nfs-mounts.py. Do not edit /etc/fstab by hand.
+# These lines replace the NFS lines for the same mount points in /etc/fstab. Other lines stay as they are.
+#
+# NAS address: 192.168.1.50 (bond0.10, three 1 GbE links in a LAG). Do NOT use 192.168.2.50 (eth4.10).
+# That address loses 26 to 36 percent of full-size frames behind switch port Te1/0/25 (evidence:
+# docs/network/evidence/2026-11-28-minio-health-recheck). Details: docs/operations/nfs-mounts.md
+192.168.1.50:/volume2/servers/dockermaster                        /nfs/dockermaster   nfs   defaults,hard,nfsvers=4,timeo=60,retrans=5   1   1
+192.168.1.50:/volume2/shared/02.Books/032.eBooks/calibre          /nfs/calibre        nfs   defaults,hard,nfsvers=4,timeo=60,retrans=5   1   1
