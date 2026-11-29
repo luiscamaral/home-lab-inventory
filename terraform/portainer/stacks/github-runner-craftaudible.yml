@@ -4,8 +4,15 @@ name: github-runner-craftaudible
 # Runs the Linux CI jobs of CraftAudible: changes, workflows, deny, docs, rust.
 # The macOS packaging job stays on GitHub's hosted macos-26 runner.
 #
-# - EPHEMERAL: the runner takes one job, then exits and registers again on restart.
-#   One job cannot leave files or processes for the next.
+# - The image is built here, from the inline Dockerfile below: the Ubuntu packages of the
+#   Rust job, Rust 1.100.0 and mbx are already in it, so a job installs nothing.
+# - Stateful (EPHEMERAL=false, owner's decision 2026-11-28): the runner keeps its checkout,
+#   its Cargo registry and its mbx cache between jobs.
+# - mbx (shared Cargo build cache): working cache in the container (ds-1 local disk; mbx
+#   refuses NFS), remote cache in the MinIO bucket mbx-craftaudible
+#   (terraform/mbx-craftaudible). A rebuilt container refills itself from the bucket.
+#   mbx accepts plain http only on loopback, so socat forwards 127.0.0.1:9000 to minio-1.
+# - On docker-servers-net (192.168.59.53) to reach minio-1 (.17) directly.
 # - The Docker socket is mounted (owner's decision, 2026-11-28): cargo-deny-action is
 #   a Docker action. A job can control every container on dockerserver-1.
 # - The work folder sits on NFS at the same path inside and outside the container,
@@ -13,29 +20,71 @@ name: github-runner-craftaudible
 # - ACCESS_TOKEN: fine-grained PAT, tbiot2/CraftAudible only, Administration read/write.
 #   Vault: secret/homelab/github-runner-craftaudible (github_token).
 
+networks:
+  docker-servers-net:
+    external: true
+
 services:
   runner:
-    # Same runner version as github-runner.yml. GitHub refuses deprecated runner
-    # versions, so bump both stacks together. Ubuntu 24.04 (noble): the default tag
-    # is Ubuntu 20.04, whose glibc 2.31 is too old for the pinned CI tools (mdBook).
-    image: myoung34/github-runner:2.338.2-ubuntu-noble
+    build:
+      context: .
+      dockerfile_inline: |
+        # Same runner version as github-runner.yml. GitHub refuses deprecated runner
+        # versions, so bump both stacks together.
+        FROM myoung34/github-runner:2.338.2-ubuntu-noble
+        RUN apt-get update \
+         && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+              build-essential pkg-config socat libasound2-dev ffmpeg libxkbcommon-dev \
+              libgtk-3-dev mesa-vulkan-drivers libvulkan1 libwayland-dev libx11-dev \
+              libxcursor-dev libxrandr-dev libxi-dev libegl1 libgl1 \
+         && rm -rf /var/lib/apt/lists/*
+        ENV RUSTUP_HOME=/opt/rust/rustup CARGO_HOME=/opt/rust/cargo PATH=/opt/rust/cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+        RUN curl -fsSL -o /tmp/rustup-init https://static.rust-lang.org/rustup/archive/1.29.3/x86_64-unknown-linux-gnu/rustup-init \
+         && echo "b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55  /tmp/rustup-init" | sha256sum -c - \
+         && chmod +x /tmp/rustup-init \
+         && /tmp/rustup-init -y --no-modify-path --profile minimal --default-toolchain 1.100.0 -c clippy,rustfmt \
+         && rm /tmp/rustup-init && rustc --version
+        RUN curl -fsSL -o /tmp/mbx.tar.gz https://github.com/jdx/mr-boxington/releases/download/v1.31.0/mbx-x86_64-unknown-linux-musl.tar.gz \
+         && echo "b2e2f899c1c2c1a8ab296bb929d54ae5cdf0bed0dbc106e811dc0f0761b87f66  /tmp/mbx.tar.gz" | sha256sum -c - \
+         && tar xzf /tmp/mbx.tar.gz -C /usr/local/bin mbx && rm /tmp/mbx.tar.gz && mbx --version
+        RUN printf '%s\n' '#!/bin/sh' \
+              '# Loopback forward to minio-1 for the mbx remote cache, then the stock entrypoint.' \
+              'socat TCP-LISTEN:9000,bind=127.0.0.1,fork,reuseaddr TCP:192.168.59.17:9000 &' \
+              'exec /entrypoint.sh "$$@"' > /usr/local/bin/craftaudible-entrypoint.sh \
+         && chmod 755 /usr/local/bin/craftaudible-entrypoint.sh
+        ENTRYPOINT ["/usr/local/bin/craftaudible-entrypoint.sh"]
+        CMD ["./bin/Runner.Listener", "run", "--startuptype", "service"]
+    image: homelab/github-runner-craftaudible:2.338.2-rust1.100.0-mbx1.31.0
     container_name: github-runner-craftaudible
     hostname: dockerserver-1-craftaudible
+    networks:
+      docker-servers-net:
+        ipv4_address: 192.168.59.53
     environment:
-      - RUNNER_NAME_PREFIX=ds1-craftaudible
-      - RANDOM_RUNNER_SUFFIX=true
+      - RUNNER_NAME=ds1-craftaudible
       - RUNNER_WORKDIR=/nfs/dockermaster/docker/github-runner-craftaudible/work
       - RUNNER_GROUP=default
       - RUNNER_SCOPE=repo
       - LABELS=self-hosted,linux,x64,lab,craftaudible
       - REPO_URL=https://github.com/tbiot2/CraftAudible
       - ACCESS_TOKEN=${GITHUB_TOKEN}
-      - EPHEMERAL=true
+      - EPHEMERAL=false
       - DISABLE_AUTO_UPDATE=true
+      # mbx: local working cache, remote cache in MinIO. PR builds may write too (owner's
+      # decision 2026-11-28; only the owner opens pull requests in this private repo).
+      - MBX_CACHE_DIR=/var/cache/mbx
+      - MBX_GC_MAX_TOTAL_SIZE=10GiB
+      - MBX_REMOTE_URL=s3://mbx-craftaudible
+      - MBX_REMOTE_NAMESPACE=craftaudible/linux
+      - MBX_REMOTE_S3_ENDPOINT=http://127.0.0.1:9000
+      - MBX_REMOTE_S3_REGION=us-east-1
+      - MBX_REMOTE_TRUST_WRITES=true
+      - AWS_ACCESS_KEY_ID=${MBX_ACCESS_KEY}
+      - AWS_SECRET_ACCESS_KEY=${MBX_SECRET_KEY}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - /nfs/dockermaster/docker/github-runner-craftaudible/work:/nfs/dockermaster/docker/github-runner-craftaudible/work
-    restart: always
+    restart: unless-stopped
     security_opt:
       - apparmor:unconfined
     labels:
@@ -46,8 +95,8 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '6'
-          memory: 12G
+          cpus: '8'
+          memory: 14G
         reservations:
           cpus: '0.5'
           memory: 512M

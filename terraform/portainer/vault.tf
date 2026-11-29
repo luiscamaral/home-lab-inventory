@@ -48,6 +48,12 @@ data "vault_kv_secret_v2" "github_runner_craftaudible" {
   name  = "homelab/github-runner-craftaudible"
 }
 
+# MinIO key of the CraftAudible runner's build cache (terraform/mbx-craftaudible).
+data "vault_kv_secret_v2" "mbx_craftaudible" {
+  mount = "secret"
+  name  = "homelab/mbx-craftaudible"
+}
+
 data "vault_kv_secret_v2" "rundeck" {
   mount = "secret"
   name  = "homelab/rundeck"
