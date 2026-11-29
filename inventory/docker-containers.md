@@ -296,7 +296,7 @@
   - Volumes: `/var/run/docker.sock`, `/nfs/dockermaster/Docker` (read-only)
   - Purpose: Self-hosted GitHub Actions runner for CI/CD
 
-- `github-runner-craftaudible` — `myoung34/github-runner:2.338.2`
+- `github-runner-craftaudible` — `myoung34/github-runner:2.338.2-ubuntu-noble`
   - Network: default bridge (no static IP)
   - Volumes: `/var/run/docker.sock`, `/nfs/dockermaster/docker/github-runner-craftaudible/work` (same path inside)
   - Purpose: Ephemeral runner for the Linux CI jobs of `tbiot2/CraftAudible`
