@@ -80,6 +80,7 @@ Every change goes through a declarative source in the repo, then a tool applies 
 | Docker daemon config | `hosts/<host>/etc/docker/daemon.json` | `scripts/sync-docker-daemon.py` |
 | pfSense DHCP reservations | `pfsense/dhcp-static-mappings.yml` | `scripts/sync-pfsense-dhcp-static-mappings.py` (PHP writer; see rule 9) |
 | VM guest network (netplan) | `hosts/<vm>/etc/netplan/*.yaml` | `scripts/sync-guest-netplan.py --guest <vm> --apply` |
+| MinIO service accounts (per site) | `minio/service-accounts.json`, `minio/policies/*.json` | `scripts/sync-minio-service-accounts.py --site <m1\|m2> --apply` |
 
 **Never** SSH in and edit `config.xml`, run `write_config` by hand (the repo's DHCP writer in rule 9 is the one
 exception), hand-place a cron/script,

@@ -187,8 +187,9 @@ data "vault_kv_secret_v2" "ha_metrics_token" {
 # `mc admin prometheus generate <alias>` against the dedicated `metrics`
 # svcacct (access_key in secret/homelab/minio/metrics_svcacct). The same
 # svcacct credentials are present on m1 and m2 because root-owned
-# svcaccts do NOT replicate via MinIO site-replication — the svcacct was
-# created with identical access/secret keys on both deployments so a
+# svcaccts do NOT replicate via MinIO site-replication — the svcacct is
+# created with identical access/secret keys on both deployments (declared in
+# minio/service-accounts.json, applied by scripts/sync-minio-service-accounts.py) so a
 # single JWT is valid against both. The JWT is signed with the svcacct
 # secret-key; long-lived (year ~2126 exp). Rotate by regenerating
 # against the svcacct and `vault kv put`-ing this path.
