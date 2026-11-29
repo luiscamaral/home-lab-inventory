@@ -15,9 +15,10 @@ name: github-runner-craftaudible
 
 services:
   runner:
-    # Same pin as github-runner.yml. GitHub refuses deprecated runner versions,
-    # so bump both stacks together.
-    image: myoung34/github-runner:2.338.2
+    # Same runner version as github-runner.yml. GitHub refuses deprecated runner
+    # versions, so bump both stacks together. Ubuntu 24.04 (noble): the default tag
+    # is Ubuntu 20.04, whose glibc 2.31 is too old for the pinned CI tools (mdBook).
+    image: myoung34/github-runner:2.338.2-ubuntu-noble
     container_name: github-runner-craftaudible
     hostname: dockerserver-1-craftaudible
     environment:
