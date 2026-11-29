@@ -2,6 +2,10 @@
 
 **Before ANY infrastructure change, read [`.claude/operating-rules.md`](.claude/operating-rules.md).** In short:
 
+- **GOLDEN RULE: no billable or new cloud resources without explicit acceptance.** Never add anything
+  that can create a bill. Any new cloud-type resource needs acceptance, even a free one. The user must
+  say yes to that named resource in this session. Save the evidence first (section 0).
+
 - **RULE #1 — PR → merge → apply from `main`.** Mandatory for every AI agent and every session.
   Branch from `origin/main` → commit → PR → all required CI checks green → squash-merge →
   apply **only from a clean checkout of merged `main`**, applying only this PR's diff
