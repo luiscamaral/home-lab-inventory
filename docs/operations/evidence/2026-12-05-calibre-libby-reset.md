@@ -116,3 +116,12 @@ extension go into the library. For `.acsm` it asks the user to save the file.
 So the official libbyapp.com web app can run inside Calibre's own store window.
 That allows browsing, borrowing and downloading without the private API the plugin used.
 Not yet tested on ds-1.
+
+## Libby store removed (2026-12-05)
+
+- The owner tested the Libby store (PR #246). Sign-in and borrowing worked inside calibre.
+  The store window opened behind the main calibre window in the Selkies session, so it needed Alt+Tab.
+  For the test title, Read With showed only Kindle and Libby, with no EPUB download.
+- The owner found the flow too clunky and asked to remove Libby from calibre.
+- Kept: ACSM Input 0.1.0, DeDRM 10.0.3, and the auto-add folder `/upload/libby-inbox`
+  for `.acsm` files saved from Libby outside calibre.
