@@ -15,3 +15,11 @@ config:
   secret_key: ${secret_key}
   insecure: true
   signature_version2: false
+%{ if max_conns_per_host > 0 ~}
+  # Cap concurrent connections to minio-1. Silo (and MinIO since 2024-08)
+  # rejects requests above its pool (608 with a 2 GiB limit) with HTTP 429
+  # instead of queueing them, which broke long-range store queries on
+  # 2026-12-05. Requests above the cap wait in the client instead.
+  http_config:
+    max_conns_per_host: ${max_conns_per_host}
+%{ endif ~}
