@@ -1,0 +1,67 @@
+# NordVPN (NordLynx / WireGuard) client on pfSense for the NAS P2P host.
+# Applied by scripts/sync-pfsense-nordvpn.py. Guide: docs/network/nordvpn-nas.md.
+#
+# Traffic from `hosts` to any address outside `bypass` leaves through the tunnel.
+# If that traffic ever routes to a WAN, a floating block rule drops it. This is the kill switch.
+# NordVPN has no port forwarding, so the NAS stays unreachable from outside. Keep UPnP off.
+#
+# Secret: the NordLynx private key is read from the Nord API at apply time with the access token in the
+# macOS Keychain item `nordvpn-access-token` (account $USER). It is never stored in the repo.
+
+# Set to false to remove the policy route and kill switch (traffic goes back to the home WAN).
+# The tunnel, interface and gateway stay in place.
+enable: true
+
+package: pfSense-pkg-WireGuard
+
+tunnel:
+  name: tun_wg0
+  descr: NordVPN NordLynx
+  listenport: 51820
+  mtu: 1420
+
+# Pick a server with: scripts/sync-pfsense-nordvpn.py --recommend
+# The public key is not secret. Nord gives every NordLynx client 10.5.0.2.
+peer:
+  descr: NordVPN us13709 (Salt Lake City, P2P)
+  hostname: us13709.nordvpn.com
+  endpoint: 187.14.87.112
+  port: 51820
+  publickey: 66DeXkjtwrsRmqne3wI2j7EqmAZ3PmOJ8S7+VRDvqVw=
+  persistentkeepalive: 25
+
+interface:
+  name: opt7
+  descr: NORDVPN
+  ipaddr: 10.5.0.2
+  subnet: 16
+  mtu: 1420
+  mss: 1380
+
+gateway:
+  name: NORDVPN_GW
+  descr: NordVPN tunnel
+  address: 10.5.0.1
+  monitor: 103.86.96.100   # NordVPN DNS, reached through the tunnel
+
+hosts:
+  alias: NORDVPN_HOSTS
+  descr: Hosts forced through NordVPN
+  addresses:
+    - {ip: 192.168.2.50, note: tnas, NAS Download Station egress}
+
+bypass:
+  alias: NORDVPN_BYPASS
+  descr: Destinations that stay local (not sent through NordVPN)
+  networks: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 224.0.0.0/4]
+
+rules:
+  tag: NORDVPN_ONLY
+  wan_interfaces: [wan, opt1]
+  lan_interface: opt2          # HOME, where 192.168.2.50 lives
+  # Keep the existing scavenger limiters on NAS internet traffic.
+  dnpipe: WANUp_Scav
+  pdnpipe: WANDown_Scav
+  trackers: {route: 1795580101, killswitch: 1795580102}
+  # After the first apply, kill NAS states that already left on the home WAN (rule label of the SCAV rule).
+  flush_state_labels: [id=1783459321]

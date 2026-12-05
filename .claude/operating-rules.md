@@ -99,6 +99,7 @@ Every change goes through a declarative source in the repo, then a tool applies 
 | Grafana dashboards | `terraform/portainer/stacks/grafana-dashboards/*.json` | terraform + `scripts/portainer-redeploy.py` |
 | NAS kernel tuning (sysctl) | `nas/tuning/sysctl.yml` | `scripts/sync-nas-tuning.py` |
 | Docker daemon config | `hosts/<host>/etc/docker/daemon.json` | `scripts/sync-docker-daemon.py` |
+| pfSense NordVPN client (WireGuard, NAS policy route, kill switch) | `pfsense/nordvpn.yml` | `scripts/sync-pfsense-nordvpn.py` |
 | pfSense DHCP reservations | `pfsense/dhcp-static-mappings.yml` | `scripts/sync-pfsense-dhcp-static-mappings.py` (PHP writer; see rule 9) |
 | VM guest network (netplan) | `hosts/<vm>/etc/netplan/*.yaml` | `scripts/sync-guest-netplan.py --guest <vm> --apply` |
 | MinIO service accounts (per site) | `minio/service-accounts.json`, `minio/policies/*.json` | `scripts/sync-minio-service-accounts.py --site <m1\|m2> --apply` |

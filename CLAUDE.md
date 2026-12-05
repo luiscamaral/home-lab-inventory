@@ -92,6 +92,8 @@ surface → source → apply map. Two layers:
   - pfSense cron → `pfsense/cron-jobs.yml` (`scripts/sync-pfsense-cron-jobs.py`)
   - pfSense scripts (e.g. node_exporter collectors) → `pfsense/scripts/` (`scripts/sync-pfsense-scripts.py`)
   - pfSense ACME hooks → `pfsense/acme-actions.yml`; host overrides → `pfsense/host-overrides.yml` (`scripts/sync-host-*.py`)
+  - pfSense NordVPN client for the NAS P2P host → `pfsense/nordvpn.yml` (`scripts/sync-pfsense-nordvpn.py`;
+    token in Keychain `nordvpn-access-token` — see `docs/network/nordvpn-nas.md`)
   - Rundeck jobs → `rundeck/jobs/*.yaml` (API import, see `rundeck/README.md`)
   - NAS kernel tuning → `nas/tuning/sysctl.yml` (`scripts/sync-nas-tuning.py`; DSM boot hook in
     `/usr/local/etc/rc.d/`, never `/etc/sysctl.conf` — see `nas/tuning/README.md`)

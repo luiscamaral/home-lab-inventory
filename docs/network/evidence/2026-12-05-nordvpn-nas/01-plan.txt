@@ -1,0 +1,14 @@
+Collected UTC: 2026-12-05T02:47:36Z
+Source: scripts/sync-pfsense-nordvpn.py plan (read-only) on branch feat/pfsense-nordvpn-nas, ADMIN SSH to pfSense.
+
+NOTE: Keychain item nordvpn-access-token (account lamaral) not found. The plan cannot check the tunnel key.
+package: install pfSense-pkg-WireGuard
+wireguard enable: None -> on
+tunnel tun_wg0: add (private key from Nord API)
+peer us13709.nordvpn.com (187.14.87.112): add
+interface opt7 (NORDVPN): assign tun_wg0 10.5.0.2/16
+gateway NORDVPN_GW: add 10.5.0.1 monitor 103.86.96.100
+alias NORDVPN_HOSTS: -> 192.168.2.50
+alias NORDVPN_BYPASS: -> 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 224.0.0.0/4
+floating rule 1795580101: add (NordVPN: NORDVPN_HOSTS internet traffic via NORDVPN_GW)
+floating rule 1795580102: add (NordVPN kill switch: drop NORDVPN_ONLY traffic on WAN)
