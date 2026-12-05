@@ -25,7 +25,7 @@ pfSense runs a NordVPN client (NordLynx, which is WireGuard). Internet traffic f
 ## Limits
 
 - NordVPN has no port forwarding. Peers cannot connect in, so speed stays close to what it was before.
-  Do not turn UPnP on for this: it opens ports on the home address only.
+  Do not add the NAS to the UPnP ACL: it opens ports on the home address only.
 - Other internet traffic from `192.168.2.50` also uses the tunnel. That includes DSM updates and cloud backups.
 - The NAS uses pfSense DNS. pfSense resolves tracker names over the home WAN. Peers never see that.
 - The NAS has no global IPv6 address. If it gets one, add an IPv6 block for it first.

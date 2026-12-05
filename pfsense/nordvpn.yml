@@ -3,7 +3,7 @@
 #
 # Traffic from `hosts` to any address outside `bypass` leaves through the tunnel.
 # If that traffic ever routes to a WAN, a floating block rule drops it. This is the kill switch.
-# NordVPN has no port forwarding, so the NAS stays unreachable from outside. Keep UPnP off.
+# NordVPN has no port forwarding, so the NAS stays unreachable from outside. Keep the NAS out of the UPnP ACL.
 #
 # Secret: the NordLynx private key is read from the Nord API at apply time with the access token in the
 # macOS Keychain item `nordvpn-access-token` (account $USER). It is never stored in the repo.

@@ -5,7 +5,8 @@ Manages three things:
   * host alias with the block-list addresses (aliases/alias, matched by name)
   * two floating quick block rules (filter/rule, matched by fixed tracker IDs):
     destination in the alias, and source in the alias. They are placed first among the rules.
-  * the miniupnpd master enable flag (installedpackages/miniupnpd/config/0/enable)
+  * the whole miniupnpd package config (installedpackages/miniupnpd/config/0): enable flags, interfaces,
+    STUN, default deny and the ACL rows
 
 Write: PHP on pfSense with the same calls as the GUI pages: config_set_path, write_config,
 filter_configure, sync_package_miniupnpd. It writes once and reads back. It never retries a write.
@@ -36,7 +37,7 @@ INCLUDES = 'require_once("config.inc"); require_once("filter.inc"); require_once
 
 READ_PHP = INCLUDES + r"""
 $want = json_decode(base64_decode("%s"), true);
-$out = ["alias" => null, "rules" => [], "upnp_enable" => (string) config_get_path("installedpackages/miniupnpd/config/0/enable", "")];
+$out = ["alias" => null, "rules" => [], "upnp" => config_get_path("installedpackages/miniupnpd/config/0", [])];
 foreach (config_get_path("aliases/alias", []) as $a) { if ($a["name"] == $want["alias"]) { $out["alias"] = $a; } }
 foreach (config_get_path("filter/rule", []) as $i => $r) {
     if (in_array((string) ($r["tracker"] ?? ""), $want["trackers"], true)) { $r["_index"] = $i; $out["rules"][] = $r; }
@@ -67,8 +68,10 @@ foreach ($w["rules"] as $spec) {
               "created" => ["time" => $now, "username" => $who], "updated" => ["time" => $now, "username" => $who]];
 }
 config_set_path("filter/rule", array_merge($new, $rules));
-if ($w["upnp_enable"]) { config_set_path("installedpackages/miniupnpd/config/0/enable", "on"); }
-else { config_set_path("installedpackages/miniupnpd/config/0/enable", ""); }
+$u = config_get_path("installedpackages/miniupnpd/config/0", []);
+foreach ($w["upnp"]["fields"] as $k => $v) { $u[$k] = $v; }
+$u["row"] = array_map(fn($l) => ["permuser" => $l], $w["upnp"]["acl"]);
+config_set_path("installedpackages/miniupnpd/config/0", $u);
 write_config("security: block list and UPnP set by scripts/sync-pfsense-security.py");
 $rv = filter_configure();
 sync_package_miniupnpd();
@@ -109,8 +112,24 @@ def desired():
             {"tracker": str(bl["trackers"]["from"]), "source": {"address": alias}, "destination": {"any": ""},
              "descr": f"Block traffic from {alias}"},
         ],
-        "upnp_enable": bool(data["upnp"]["enable"]),
+        "upnp": upnp_desired(data["upnp"]),
     }
+
+
+def upnp_desired(u):
+    on = lambda b: "on" if b else ""  # noqa: E731 - pfSense checkbox encoding
+    fields = {"enable": on(u["enable"]), "enable_upnp": on(u["enable_upnp"]), "enable_natpmp": on(u["enable_natpmp"]),
+              "ext_iface": u["ext_iface"], "iface_array": ",".join(u["interfaces"]),
+              "enable_stun": on(u["stun"]["enable"]), "stun_host": u["stun"]["host"], "stun_port": str(u["stun"]["port"]),
+              "permdefault": on(u["default_deny"])}
+    fields.update({k: "" for k in u.get("empty", [])})
+    return {"enable": bool(u["enable"]), "fields": fields, "acl": list(u["acl"])}
+
+
+def upnp_live(u):
+    rows = (u or {}).get("row") or []
+    rows = rows if isinstance(rows, list) else [rows]
+    return [r.get("permuser", "") for r in rows if isinstance(r, dict) and r.get("permuser")]
 
 
 def live(want):
@@ -135,9 +154,12 @@ def differences(cur, want):
             diffs.append(f"floating rule {spec['tracker']}: {'update' if r else 'add'} ({spec['descr']})")
     if sorted(r["_index"] for r in cur["rules"]) != list(range(len(cur["rules"]))) and cur["rules"]:
         diffs.append("floating rules: move to the top of the rule list")
-    upnp_on = cur["upnp_enable"] == "on"
-    if upnp_on != want["upnp_enable"]:
-        diffs.append(f"miniupnpd enable: {upnp_on} -> {want['upnp_enable']}")
+    u = cur["upnp"] or {}
+    for k, v in want["upnp"]["fields"].items():
+        if str(u.get(k, "")) != v:
+            diffs.append(f"miniupnpd {k}: {u.get(k, '')!r} -> {v!r}")
+    if upnp_live(u) != want["upnp"]["acl"]:
+        diffs.append(f"miniupnpd acl: {upnp_live(u)} -> {want['upnp']['acl']}")
     return diffs
 
 
@@ -152,8 +174,10 @@ def verify(want):
     else:
         raise RuntimeError(f"pf table {table} or rules ({rules} lines) not as expected after 60 s. Do not retry.")
     upnp = run(["pgrep", "-l", "miniupnpd"], check=False)
-    if not want["upnp_enable"] and upnp:
+    if not want["upnp"]["enable"] and upnp:
         raise RuntimeError(f"miniupnpd still running: {upnp}. Do not retry; inspect the package state.")
+    if want["upnp"]["enable"] and not upnp:
+        print("WARNING: miniupnpd is enabled but not running. Check Status, Services and the system log.")
     print(f"Verified: pf table has {len(table)} addresses, {rules} rule lines in rules.debug, "
           f"miniupnpd {'running' if upnp else 'not running'}.")
 
