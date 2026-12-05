@@ -28,7 +28,8 @@ COPYFILE_DISABLE=1 tar -C "$HERE" -czf - Containerfile postgresql.conf pg_hba.co
   | ssh "$HOST" "mkdir -p '$CTX' && tar -xzf - -C '$CTX'"
 
 # shellcheck disable=SC2029  # REF, CTX and ZOT_USER are meant to expand on this side.
-vault kv get -field=admin_password secret/homelab/zot | ssh "$HOST" "bash -c '
+# `vault kv get -field` prints no newline. Without the echo, `read` fails and set -e ends the build quietly.
+{ vault kv get -field=admin_password secret/homelab/zot; echo; } | ssh "$HOST" "bash -c '
   set -euo pipefail
   D=\$(mktemp -d); export DOCKER_CONFIG=\$D; trap \"rm -rf \$D $CTX\" EXIT
   read -r PW
