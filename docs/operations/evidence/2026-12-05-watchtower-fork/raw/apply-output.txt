@@ -1,0 +1,12 @@
+wt-apply-ds1.txt:Plan: 0 to add, 1 to change, 0 to destroy.
+wt-apply-ds1.txt:portainer_stack.watchtower: Modifications complete after 0s [id=57]
+wt-apply-ds1.txt:Apply complete! Resources: 0 added, 1 changed, 0 destroyed.
+wt-apply-dm.txt:Plan: 0 to add, 1 to change, 0 to destroy.
+wt-apply-dm.txt:portainer_stack.watchtower_dm: Modifications complete after 0s [id=66]
+wt-apply-dm.txt:Apply complete! Resources: 0 added, 1 changed, 0 destroyed.
+wt-apply-prom1.txt:Plan: 0 to add, 1 to change, 0 to destroy.
+wt-apply-prom1.txt:portainer_stack.prometheus: Modifications complete after 0s [id=142]
+wt-apply-prom1.txt:Apply complete! Resources: 0 added, 1 changed, 0 destroyed.
+wt-apply-prom2.txt:Plan: 0 to add, 1 to change, 0 to destroy.
+wt-apply-prom2.txt:portainer_stack.prometheus_2: Modifications complete after 0s [id=143]
+wt-apply-prom2.txt:Apply complete! Resources: 0 added, 1 changed, 0 destroyed.

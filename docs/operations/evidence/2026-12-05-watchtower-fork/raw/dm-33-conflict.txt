@@ -1,0 +1,10 @@
+# collected 2026-12-05T02:58Z-03:42Z
+## prometheus-1 target (02:57:54Z)
+watchtower-dm down: received unsupported Content-Type "text/html; charset=utf-8"
+## wget from prometheus-1 container to 192.168.59.33:8080/v1/metrics
+HTTP/1.1 307 Temporary Redirect, Location: /containers/, Content-Type text/html
+## ARP in ds-1 container: 192.168.59.33 -> 02:00:00:00:00:21 (ds-1 server-net-shim)
+## ds-1: server-net-shim@ens19 192.168.59.33/32 link/ether 02:00:00:00:00:21
+## watchtower on dm: docker-servers-net 192.168.59.33 mac 26:42:24:c5:83:c0
+## prometheus-2 target (03:41:36Z): watchtower-dm down, same text/html error; last 200 from 192.168.4.237 in dm log 03:41:06Z
+## alertmanager-1 (192.168.59.27) 03:42Z: WatchtowerScrapeDown watchtower-dm active start 03:31:26Z end 03:51:26Z
