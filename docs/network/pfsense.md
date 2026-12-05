@@ -227,7 +227,8 @@ package-managed jobs alone.
 | ISC `dhcpd` | `*:67` | DHCP |
 | `syslogd` | `*:514` | Remote syslog receiver |
 | `avahi-daemon` | `*:5353` | mDNS |
-| `miniupnpd` | `*:1900/2189` | UPnP IGD — exposed on HOME/SRVAN/ADMIN/IoT |
+| `miniupnpd` | `*:1900/2189` | UPnP IGD. Off in `pfsense/security.yml` (PR #204); live drift found 2026-12-05 |
+| WireGuard `tun_wg0` | UDP `51820` | NordVPN client for the NAS P2P host, see `docs/network/nordvpn-nas.md` |
 | HAProxy | see above | LAN TLS edge |
 
 ## Integration Points
