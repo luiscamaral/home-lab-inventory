@@ -241,10 +241,13 @@
   - **HA:** Infinispan peer with keycloak on dm
   - Purpose: Keycloak cluster peer
 
-- **keycloak-db-1** — `bitnamilegacy/postgresql-repmgr:17.6.0`
+- **keycloak-db-1** — `zot.d.lcamaral.com/homelab/postgres-repmgr:17.12-repmgr5.5.1-r1`
+  - Was `bitnamilegacy/postgresql-repmgr:17.6.0` until 2026-12-05
   - Network: `docker-servers-net` (192.168.59.54)
-  - Volumes: local disk
-  - **HA:** repmgr standby (or primary after failover)
+  - Volumes: local disk `/var/lib/keycloak-ha/db-1-pg17`. The Bitnami data stays in
+    `/var/lib/keycloak-ha/db-1` until the user approves its removal.
+  - **HA:** repmgr primary or standby (check live)
+  - Image source and runbook: `dockermaster/docker/postgres-repmgr/README.md`
   - Purpose: PostgreSQL HA peer for Keycloak
 
 - **homelab-portal-2** — `zot.d.lcamaral.com/homelab/homelab-portal:latest` (from zot since 2026-11-06)

@@ -1,0 +1,94 @@
+image: local/postgres-repmgr:final-rehearsal sha256:ce8cf8531e4942cf4ae0838d524272fc6a7d1ee83a3e5e421ba912eebfca4d00
+
+== 03:20:10 R1 Bitnami pair: db-1 primary, db-0 standby (like live)
+kcdb-reh-old-1 pg_is_in_recovery=f at 03:20:16
+kcdb-reh-old-0 pg_is_in_recovery=t at 03:20:30
+db-0|streaming|0
+
+== 03:20:35 R1b load the keycloak dump into the Bitnami primary
+RESTORE_OK
+
+== 03:20:37 R3 replace Bitnami standby db-0 by the new image on an empty PGDATA
+kcdb-reh-new-0 pg_is_in_recovery=t at 03:20:54
+ ID   | Name | Role    | Status    | Upstream | Location | Priority | Timeline | Connection string
+------+------+---------+-----------+----------+----------+----------+----------+------------------------------------------------------------------------------------------------------------
+ 1000 | db-0 | standby |   running | db-1     | default  | 100      | 1        | host=10.250.250.10 port=5432 user=repmgr dbname=repmgr connect_timeout=5
+ 1001 | db-1 | primary | * running |          | default  | 100      | 1        | user=repmgr password=REDACTED host=10.250.250.11 dbname=repmgr port=5432 connect_timeout=5
+db-0|streaming|0
+
+== 03:20:59 R4 planned switchover: stop the Bitnami primary db-1
+stopped at 03:20:59
+kcdb-reh-new-0 pg_is_in_recovery=f at 03:21:36
+
+== 03:21:36 R5 rebuild db-1 on the new image on an empty PGDATA
+kcdb-reh-new-1 pg_is_in_recovery=t at 03:21:39
+ ID   | Name | Role    | Status    | Upstream | Location | Priority | Timeline | Connection string
+------+------+---------+-----------+----------+----------+----------+----------+--------------------------------------------------------------------------
+ 1000 | db-0 | primary | * running |          | default  | 100      | 2        | host=10.250.250.10 port=5432 user=repmgr dbname=repmgr connect_timeout=5
+ 1001 | db-1 | standby |   running | db-0     | default  | 100      | 2        | host=10.250.250.11 port=5432 user=repmgr dbname=repmgr connect_timeout=5
+db-1|streaming|0
+
+== 03:21:45 F1 crash failover: docker kill primary db-0, then start it again (pg_rewind rejoin)
+kcdb-reh-new-1 pg_is_in_recovery=f at 03:22:22
+kcdb-reh-new-0 pg_is_in_recovery=t at 03:22:28
+2026-12-05T03:20:38Z pg-repmgr-entrypoint: PGDATA is empty: cloning a standby from primary 10.250.250.11
+2026-12-05T03:20:53Z pg-repmgr-entrypoint: starting postgres as standby
+2026-12-05T03:20:54Z pg-repmgr-entrypoint: postgres pid 114 and repmgrd pid 157 running
+2026-12-05T03:22:26Z pg-repmgr-entrypoint: this node was a primary, but 10.250.250.11 is primary now: rejoining as a standby (pg_rewind)
+NOTICE: 1 files copied to /var/lib/postgresql/data
+NOTICE: NODE REJOIN successful
+2026-12-05T03:22:28Z pg-repmgr-entrypoint: starting postgres as standby
+2026-12-05T03:22:29Z pg-repmgr-entrypoint: postgres pid 71 and repmgrd pid 113 running
+ ID   | Name | Role    | Status    | Upstream | Location | Priority | Timeline | Connection string
+------+------+---------+-----------+----------+----------+----------+----------+--------------------------------------------------------------------------
+ 1000 | db-0 | standby |   running | db-1     | default  | 100      | 3        | host=10.250.250.10 port=5432 user=repmgr dbname=repmgr connect_timeout=5
+ 1001 | db-1 | primary | * running |          | default  | 100      | 3        | host=10.250.250.11 port=5432 user=repmgr dbname=repmgr connect_timeout=5
+db-0|streaming|0
+
+== 03:22:34 F2 graceful failover: docker stop primary db-1, then start it again
+kcdb-reh-new-0 pg_is_in_recovery=f at 03:23:11
+kcdb-reh-new-1 pg_is_in_recovery=t at 03:23:16
+2026-12-05T03:21:37Z pg-repmgr-entrypoint: PGDATA is empty: cloning a standby from primary 10.250.250.10
+2026-12-05T03:21:39Z pg-repmgr-entrypoint: starting postgres as standby
+2026-12-05T03:21:40Z pg-repmgr-entrypoint: postgres pid 48 and repmgrd pid 88 running
+2026-12-05T03:22:34Z pg-repmgr-entrypoint: stopping (exit code 0)
+2026-12-05T03:23:15Z pg-repmgr-entrypoint: this node was a primary, but 10.250.250.10 is primary now: rejoining as a standby (pg_rewind)
+NOTICE: 1 files copied to /var/lib/postgresql/data
+NOTICE: NODE REJOIN successful
+2026-12-05T03:23:15Z pg-repmgr-entrypoint: starting postgres as standby
+2026-12-05T03:23:16Z pg-repmgr-entrypoint: postgres pid 61 and repmgrd pid 101 running
+ ID   | Name | Role    | Status    | Upstream | Location | Priority | Timeline | Connection string
+------+------+---------+-----------+----------+----------+----------+----------+--------------------------------------------------------------------------
+ 1000 | db-0 | primary | * running |          | default  | 100      | 4        | host=10.250.250.10 port=5432 user=repmgr dbname=repmgr connect_timeout=5
+ 1001 | db-1 | standby |   running | db-0     | default  | 100      | 3        | host=10.250.250.11 port=5432 user=repmgr dbname=repmgr connect_timeout=5
+db-1|streaming|0
+
+== 03:23:21 Z zero-loss check
+acknowledged writes: 89, failed attempts: 44, acknowledged but missing: 0
+write gap 03:21:01 to 03:21:35
+write gap 03:21:45 to 03:22:21
+write gap 03:22:34 to 03:23:11
+89
+user_entity|5
+client|17
+
+== 03:23:33 C cold restart: stop standby, then primary, start both at once
+db-0 recovery=f db-1 recovery=t
+
+== 03:23:54 X fail closed: empty PGDATA and no reachable primary (db-1 stopped, db-0 stopped)
+2026-12-05T03:24:24Z pg-repmgr-entrypoint: PGDATA is empty and no partner is primary after 20s. Refusing to start (fail closed).
+exit code: 1
+
+== 03:24:40 RB rollback drill: Bitnami db-0 on an empty dir clones from the new primary (REPMGR_CONNINFO_PASSWORD=true)
+primary is db-0
+kcdb-reh-new-0 pg_is_in_recovery=f at 03:24:43
+kcdb-reh-rb-0 pg_is_in_recovery=t at 03:24:49
+ ID   | Name | Role    | Status    | Upstream | Location | Priority | Timeline | Connection string
+------+------+---------+-----------+----------+----------+----------+----------+------------------------------------------------------------------------------------------------------------
+ 1000 | db-0 | primary | * running |          | default  | 100      | 4        | host=10.250.250.10 port=5432 user=repmgr dbname=repmgr connect_timeout=5 password=REDACTED
+ 1001 | db-1 | standby |   running | db-0     | default  | 100      | 4        | user=repmgr password=REDACTED host=10.250.250.11 dbname=repmgr port=5432 connect_timeout=5
+db-1|streaming|0
+rows on Bitnami standby|89
+
+== 03:24:55 clean-up
+rehearsal finished

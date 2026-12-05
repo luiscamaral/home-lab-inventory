@@ -130,7 +130,7 @@ giving locality and isolation.
 | Node | Host | IP | Storage |
 |---|---|---|---|
 | keycloak-db-0 | dockermaster | `192.168.59.44` | Local disk `/var/lib/keycloak-ha/db-0-pg17` |
-| keycloak-db-1 | dockerserver-1 | `192.168.59.54` | Local disk `/var/lib/keycloak-ha/db-1` (Bitnami for now) |
+| keycloak-db-1 | dockerserver-1 | `192.168.59.54` | Local disk `/var/lib/keycloak-ha/db-1-pg17` |
 
 - **Image:** `zot.d.lcamaral.com/homelab/postgres-repmgr:17.12-repmgr5.5.1-r1`, built from the official
   `postgres:17.12-bookworm` and the PGDG repmgr package. It replaces

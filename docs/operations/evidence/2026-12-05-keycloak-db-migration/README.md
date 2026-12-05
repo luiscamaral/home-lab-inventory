@@ -58,8 +58,8 @@ follow-up.
 All on dm, on scratch containers `kcdb-reh-*`, an `--internal` bridge network `10.250.250.0/24` and
 throw-away passwords. Live nodes were not touched.
 
-- [rehearsal-iterations.log](rehearsal-iterations.log): the first runs, with three bugs found and fixed.
-- [rehearsal-final.log](rehearsal-final.log): one clean run of `rehearse.sh` with the final image, 03:20Z to 03:25Z.
+- [rehearsal-iterations.txt](rehearsal-iterations.txt): the first runs, with three bugs found and fixed.
+- [rehearsal-final.txt](rehearsal-final.txt): one clean run of `rehearse.sh` with the final image, 03:20Z to 03:25Z.
 
 Bugs found and fixed before any live change:
 
@@ -94,5 +94,24 @@ The three new expressions return no alert on the live Prometheus at 03:10Z (1 pr
 
 ## Live migration
 
-Not started at the time of writing. Each live step waits for `APPROVED:` from the coordinator.
-Results are added below.
+Each live step waited for `APPROVED:` from the coordinator.
+
+### Step 1: keycloak-db-0 (standby) on the new image
+
+- Approved by the coordinator at about 03:47Z. Applied from clean `main` 90d22a5 (#233 and #236).
+- Image `zot.d.lcamaral.com/homelab/postgres-repmgr:17.12-repmgr5.5.1-r1`, digest
+  `sha256:571f6426903e5253bbb878f69ae9a9821516ff427d1037878fae546eb16487be`, built by `build-push.sh` on dm.
+- Before: fresh dump `keycloak-20261205T034511Z.dump` (244398 bytes), state backup
+  `terraform.tfstate.backup-20261205T034745Z-p0-keycloak-db`, apply lock taken, no terraform process running.
+- Plan: only `portainer_stack.keycloak_db_0`, updated in place. Applied 03:47:52Z.
+- 03:47:54Z the node found primary `192.168.59.54` and cloned. 03:47:58Z it registered as node 1000 and
+  repmgrd started.
+- Checks at 03:48Z: `repmgr cluster show` lists db-0 standby (upstream db-1) and db-1 primary, timeline 4.
+  `pg_stat_replication` on db-1: `keycloak-db-0 streaming async, 0 bytes behind`. Slot `repmgr_slot_1000` active.
+  Row counts of all 88 `keycloak` tables equal on both nodes. Prometheus: `pg_up=1` for both nodes, `up=1`,
+  `pg_replication_is_replica` db-0=1, db-1=0. The exporter logged the new server version 17.12.0.
+- Logins at 03:50Z, [sso-login-step1.txt](sso-login-step1.txt), script [sso-login-test.py](sso-login-test.py).
+  On each node, reached by its own IP: an admin console PKCE login as `admin` (code, token, admin API call), and a
+  Grafana OIDC login through `grafana.cf.lcamaral.com` with a throw-away homelab user. All passed on both nodes.
+  The test users were deleted in Keycloak and Grafana (0 left of each, checked).
+- The old Bitnami folder `/var/lib/keycloak-ha/db-0` is untouched.
