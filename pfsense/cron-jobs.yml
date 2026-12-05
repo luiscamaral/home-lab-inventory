@@ -27,7 +27,7 @@ jobs:
     command: "/usr/local/bin/dpinger_textfile_30s.sh"
 
   - description: "node_exporter textfile feeder for ix0 10G LAN-trunk link state + flap count"
-    minute: "*"
+    minute: "*/1"   # live value; same schedule as "*"
     hour: "*"
     mday: "*"
     month: "*"
@@ -35,14 +35,8 @@ jobs:
     who: "root"
     command: "/usr/local/bin/ix0_link_metrics.sh"
 
-  # ix0 LAN-trunk watchdog keepalive: (re)start if not running; also covers a
-  # crashed watchdog between boots. `start` is idempotent. Replaces the
-  # previously hand-placed /etc/cron.d/ix0-watchdog (retired on adoption).
-  - description: "ix0 10G LAN-trunk watchdog keepalive (start if not running)"
-    minute: "*"
-    hour: "*"
-    mday: "*"
-    month: "*"
-    wday: "*"
-    who: "root"
-    command: "/usr/local/sbin/ix0-watchdog.sh start >/dev/null 2>&1"
+  # The ix0 watchdog keepalive cron entry ("ix0-watchdog.sh start", every minute) was declared here from
+  # 2026-07-02 but was never present live (checked back to 2026-08-21). The watchdog starts from its rc.d
+  # script (pfsense/scripts/ix0watchdog-rcd.sh). On 2026-12-05 the user accepted the live state, so the
+  # entry was removed. Without it, nothing restarts the watchdog if it crashes between boots.
+  # Evidence: docs/network/evidence/2026-12-05-pfsense-config-scan/.

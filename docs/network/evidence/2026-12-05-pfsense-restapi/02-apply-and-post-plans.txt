@@ -1,0 +1,111 @@
+Collected UTC: 2026-12-05T03:38:25Z
+Source: merged main 19a7a1f, plan mode of every pfSense sync script after the REST API apply.
+
+== apply output
+pfSense 26.07.2-RELEASE; package installed: no (pin 2.11_1)
+settings registered: False, backup file: True, match: False
+API: FAILED: HTTP Error 404: Not Found
+plan: install pfSense-26.07.2-pkg-RESTAPI.pkg (v2.11.1), restore settings from /usr/local/share/pfSense-pkg-RESTAPI/backup.json
+downloaded and verified pfSense-26.07.2-pkg-RESTAPI.pkg
+Generating schema files for \RESTAPI\Schemas\OpenAPISchema... done.
+Restoring REST API configuration... done.
+Starting REST API settings sync... not configured.
+Configuring schedule for \RESTAPI\Caches\AvailablePackageCache... done.
+Configuring schedule for \RESTAPI\Caches\RESTAPIVersionReleasesCache... done.
+Initiating webConfigurator restart... done.
+scope check: only RESTAPI package, menu and cron entries changed
+Verified: package 2.11_1, settings restored, API HTTP 200, version v2.11.1
+
+== sync-pfsense-restapi
+pfSense 26.07.2-RELEASE; package installed: 2.11_1 (pin 2.11_1)
+settings registered: True, backup file: True, match: True
+API: HTTP 200, version v2.11.1
+No changes.
+
+== sync-pfsense-firewall-limits
+pf states hard limit now: 2097152
+No changes.
+
+== sync-pfsense-system-tunables
+No changes.
+Verified: 1 tunable(s) live, php_memory_limit 2048.
+
+== sync-pfsense-security
+No changes.
+
+== sync-pfsense-syslog
+No changes.
+
+== sync-pfsense-cron-jobs
+  ~ UPDATE /usr/local/bin/ix0_link_metrics.sh  (id=15, fields: minute)
+  + CREATE /usr/local/sbin/ix0-watchdog.sh start >/dev/null 2>&1  (* * * * *)
+
+1 create(s), 1 update(s) pending — re-run with --apply.
+
+== sync-pfsense-outbound-nat
+Outbound NAT in sync.
+
+== sync-pfsense-scripts
+  pfsense/scripts/dpinger_textfile.sh -> /usr/local/bin/dpinger_textfile.sh: up to date
+  pfsense/scripts/dpinger_textfile_30s.sh -> /usr/local/bin/dpinger_textfile_30s.sh: up to date
+  pfsense/scripts/ix0-watchdog.sh -> /usr/local/sbin/ix0-watchdog.sh: up to date
+  pfsense/scripts/ix0_link_metrics.sh -> /usr/local/bin/ix0_link_metrics.sh: up to date
+  pfsense/scripts/ix0watchdog-rcd.sh -> /usr/local/etc/rc.d/ix0watchdog.sh: up to date
+  pfsense/scripts/sync-certs-to-rproxy.sh -> /root/sync-certs-to-rproxy.sh: up to date
+All scripts up to date.
+
+== sync-pfsense-dhcp-options
+live custom options across all scopes: 2
+DHCP custom options in sync.
+
+== sync-pfsense-dhcp-static-mappings
+live reservations across all scopes: 259
+  ~ UPDATE opt2 e4:7a:2c:17:1a:4e -> 192.168.0.23
+      descr: 'DJI RC2 controller - slot reclaimed from firetv-daviandre 2026-08-17' -> ''
+    pfSense accepts it (update, nothing written)
+
+1 change(s) pending -- re-run with --apply.
+
+== sync-pfsense-acme-actions
+Fetching cert state from pfSense (this may take ~30s)...
+  4 certificates on pfSense
+  [home.lcamaral.com] UPDATE: /root/sync-certs-to-rproxy.sh home.lcamaral.com (status enable → active)
+
+1 change(s) — re-run with --apply to push.
+
+== sync-pfsense-acme-certificates
+  in sync
+
+=== pfsense ===
+  in sync
+
+=== d.lcamaral.com ===
+  in sync
+
+=== cf.lcamaral.com ===
+  in sync
+
+All certificate definitions match.
+
+== sync-pfsense-nordvpn
+NOTE: Keychain item nordvpn-access-token (account lamaral) not found. The plan cannot check the tunnel key.
+package: install pfSense-pkg-WireGuard
+wireguard enable: None -> on
+tunnel tun_wg0: add (private key from Nord API)
+peer us13709.nordvpn.com (187.14.87.112): add
+interface opt7 (NORDVPN): assign tun_wg0 10.5.0.2/16
+gateway NORDVPN_GW: add 10.5.0.1 monitor 103.86.96.100
+alias NORDVPN_HOSTS: -> 192.168.2.50
+alias NORDVPN_BYPASS: -> 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 224.0.0.0/4
+floating rule 1795580101: add (NordVPN: NORDVPN_HOSTS internet traffic via NORDVPN_GW)
+floating rule 1795580102: add (NordVPN kill switch: drop NORDVPN_ONLY traffic on WAN)
+
+== sync-host-overrides
+pihole-1 LXC (10000):
+  04-d-lcamaral-com.conf: up to date
+  05-home.conf: up to date
+  06-host-overrides.conf: up to date
+Loaded 30 entries from pfSense
+Diff vs pfSense: +1 create, ~0 update, -0 delete
+  + postfix-relay.d.lcamaral.com -> 192.168.59.14
+(--apply to push changes to pfSense)
