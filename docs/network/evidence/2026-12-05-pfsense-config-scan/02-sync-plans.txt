@@ -1,0 +1,16 @@
+Collected UTC: 2026-12-05T03:20Z
+Source: every scripts/sync-pfsense-*.py and scripts/sync-host-overrides.py in plan mode (no --apply), from a clean checkout of origin/main 8a9bcc6.
+
+sync-pfsense-firewall-limits: system/maximumstates: '2097152' -> '3218000'   (live pf hard limit 2097152)
+sync-pfsense-security:        miniupnpd enable: True -> False   (before this PR)
+sync-pfsense-syslog:          No changes.
+sync-pfsense-cron-jobs:       UPDATE ix0_link_metrics.sh (minute: live */1, repo *); CREATE ix0-watchdog.sh start (missing live since at least 2026-08-21)
+sync-pfsense-outbound-nat:    in sync
+sync-pfsense-scripts:         all up to date
+sync-pfsense-dhcp-options:    in sync
+sync-pfsense-dhcp-static-mappings: 1 diff: opt2 e4:7a:2c:17:1a:4e descr live 'DJI RC2 controller - slot reclaimed from firetv-daviandre 2026-08-17', repo ''
+sync-pfsense-acme-actions:    FAILED: REST API returns the GUI login page (RESTAPI package removed 2026-11-26 22:20)
+sync-pfsense-acme-certificates: FAILED: same cause
+sync-host-overrides:          dnsmasq files up to date; pfSense part FAILED: same cause
+sync-pfsense-nordvpn:         pending first apply (PR #230), as expected
+ls /usr/local/pkg/RESTAPI:    No such file or directory
