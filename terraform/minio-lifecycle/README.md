@@ -7,20 +7,24 @@ and adds a delete marker, so the space never comes back.
 
 | Bucket | Old versions kept | Also |
 | --- | --- | --- |
-| `thanos` | 1 day | remove expired delete markers, abort multipart uploads after 7 days |
+| `thanos` | 1 day | remove expired delete markers |
 | `mbx-craftaudible` | 1 day | same |
 
 Other buckets keep their full history on purpose: `tfstate`, `obsidian`, `firmware`, `homelab`.
 
-Site replication copies the bucket lifecycle config to minio-2. Each site's scanner then expires its own old versions.
+Site replication does not copy lifecycle rules (`ILM Expiry Replication: false`).
+This root writes the same rules to both sites.
+Each site's scanner expires its own old versions.
+
+Silo drops `AbortIncompleteMultipartUpload` rules. It removes stale multipart uploads itself after 24 hours.
 
 ## Apply
 
 Local state, like `terraform/mbx-craftaudible`. Writes through the HTTPS reverse proxies fail, so reach the
-S3 API of minio-1 directly through an SSH tunnel:
+S3 API of each site directly through an SSH tunnel:
 
 ```bash
-ssh -N -L 19000:192.168.59.17:9000 dockermaster &
+ssh -N -L 19000:192.168.59.17:9000 -L 19001:192.168.59.37:9000 dockermaster &
 export VAULT_ADDR="http://vault.d.lcamaral.com"
 export VAULT_TOKEN=$(security find-generic-password -w -a lamaral -s vault-root-token)
 export TF_VAR_minio_user=$(vault kv get -field=root_user secret/homelab/minio)

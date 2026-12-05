@@ -4,6 +4,12 @@ variable "minio_server" {
   default     = "127.0.0.1:19000"
 }
 
+variable "minio2_server" {
+  description = "minio-2 S3 API, host:port, reached directly (see provider.tf)"
+  type        = string
+  default     = "127.0.0.1:19001"
+}
+
 variable "minio_user" {
   description = "MinIO root user (Vault secret/homelab/minio, root_user)"
   type        = string
