@@ -87,9 +87,9 @@ Final run results:
 | X empty PGDATA, no primary | exit code 1, no empty primary started |
 | RB rollback drill | a Bitnami node cloned from the new primary and streamed, all rows present |
 
-Alert rules (follow-up PR, kept out of the first PR because `prometheus` has unapplied drift from #232):
-`promtool check rules` passed (50 rules), and `promtool test rules` passed with
-a unit test file (added with the follow-up PR) (two primaries, no standby, node down).
+Alert rules came in PR #241. They stayed out of the first PR, because `prometheus` had unapplied drift from #232.
+`promtool check rules` passed (50 rules). `promtool test rules` passed with
+[keycloak-db-rules.test.yml](keycloak-db-rules.test.yml): two primaries, no standby, node down.
 The three new expressions return no alert on the live Prometheus at 03:10Z (1 primary, 1 streaming standby).
 
 ## Live migration
@@ -110,8 +110,69 @@ Each live step waited for `APPROVED:` from the coordinator.
   `pg_stat_replication` on db-1: `keycloak-db-0 streaming async, 0 bytes behind`. Slot `repmgr_slot_1000` active.
   Row counts of all 88 `keycloak` tables equal on both nodes. Prometheus: `pg_up=1` for both nodes, `up=1`,
   `pg_replication_is_replica` db-0=1, db-1=0. The exporter logged the new server version 17.12.0.
-- Logins at 03:50Z, [sso-login-step1.txt](sso-login-step1.txt), script [sso-login-test.py](sso-login-test.py).
-  On each node, reached by its own IP: an admin console PKCE login as `admin` (code, token, admin API call), and a
-  Grafana OIDC login through `grafana.cf.lcamaral.com` with a throw-away homelab user. All passed on both nodes.
+- Logins at 03:50Z: [sso-login-step1.txt](sso-login-step1.txt). Script: [sso-login-test.py](sso-login-test.py).
+  The test talks to each node by its own IP. First it runs an admin console PKCE login as `admin`.
+  It checks the code, the token and one admin API call. Then it runs a Grafana OIDC login through
+  `grafana.cf.lcamaral.com` with a throw-away homelab user. All passed on both nodes.
   The test users were deleted in Keycloak and Grafana (0 left of each, checked).
 - The old Bitnami folder `/var/lib/keycloak-ha/db-0` is untouched.
+
+### Alerts (PR #241)
+
+- Applied 03:58Z to 04:01Z from clean `main` 8c16001, with `-target` on `portainer_stack.prometheus` and
+  `portainer_stack.prometheus_2`. A `configs:`-only change does not recreate the container.
+  So `scripts/portainer-redeploy.py` ran for each stack after the apply.
+- Both replicas list `KeycloakDBNodeDown`, `KeycloakDBPrimaryCountWrong` and `KeycloakDBStandbyNotStreaming`,
+  health ok, inactive.
+
+### Stability of step 1
+
+04:02Z and 06:13Z: db-0 up since 03:47:53Z with 0 restarts, streaming, 0 bytes behind. `max_over_time` of its
+replication lag over 15 minutes was 0. No KeycloakDB alert firing.
+
+### Step 2: switchover and keycloak-db-1 on the new image (PR #240)
+
+- Approved by the coordinator at about 06:16Z. Applied from clean `main` 42a52b3.
+- Before: dump `keycloak-20261205T061704Z.dump` (247265 bytes), taken with `gosu postgres pg_dump` in the new
+  image (this checks the README backup command). State backup `terraform.tfstate.backup-*-p0-keycloak-db-step2`.
+  Apply lock taken. The plan had only `portainer_stack.keycloak_db_1`.
+- 06:17:43Z `docker stop -t 60 keycloak-db-1` (Bitnami primary, clean stop).
+- 06:18:20Z `keycloak-db-0` is primary (repmgrd promotion). Write stop: 37 s, the same as in the rehearsal.
+- 06:18:23Z login test on both Keycloak nodes: all pass,
+  [sso-login-step2-after-promotion.txt](sso-login-step2-after-promotion.txt).
+- 06:18:40Z `terraform apply -target=portainer_stack.keycloak_db_1`. 06:19:00Z the node found primary
+  `192.168.59.44` and cloned. 06:19:03Z registered as node 1001, repmgrd running.
+- Checks at 06:19Z: `repmgr cluster show`: db-0 primary, db-1 standby (upstream db-0), timeline 5. No node record
+  holds a password now. `pg_stat_replication` on db-0: `keycloak-db-1 streaming async 0`. Slot `repmgr_slot_1001`
+  active. All 88 `keycloak` tables have equal row counts on both nodes. Prometheus: `pg_up=1` on both,
+  `pg_replication_is_replica` db-0=0, db-1=1. No KeycloakDB alert.
+- 06:19:43Z login test on both Keycloak nodes: all 13 checks pass,
+  [sso-login-step2-after-rebuild.txt](sso-login-step2-after-rebuild.txt). Test users deleted.
+- Plan after the apply for `keycloak_db_0`, `keycloak_db_1`, `prometheus`, `prometheus_2`: No changes.
+- The old Bitnami folders `/var/lib/keycloak-ha/db-0` (dm) and `/var/lib/keycloak-ha/db-1` (ds-1) are untouched.
+
+### Stability of step 2
+
+06:35Z, 16 minutes after the rebuild: both nodes healthy, 0 restarts, 0 `ERROR` or `FATAL` log lines since the
+switch. db-0 primary, db-1 streaming, 0 bytes behind. `max_over_time` of the db-1 lag over 15 minutes was 0.
+No KeycloakDB alert fired in the last 20 minutes. The 37 s switchover stayed below the `for` windows.
+
+## Mistakes made during this work (all repaired)
+
+1. **Root checkout.** At about 03:30Z a wrong `cd` ran `git add -A` and pre-commit against the stale root
+   checkout. It staged 129 untracked files of another session and a submodule pointer, and the hooks rewrote
+   20 files. No commit was made. The 20 files were restored from the index (blob hashes checked) and everything
+   was unstaged. The rewritten copies are in `/tmp/kcdb-rootcheckout-hookmodified-20261205T033614Z` on the Mac.
+2. **Probe IP.** At about 06:16Z a write-probe container got `192.168.59.60` on dm without a check. That address
+   belongs to `nomad_admin` on ds-2. The probe ran about 1 minute and was removed before the switchover.
+   `nomad_admin` answered ping through the gateway right after (0% loss). The switchover ran without a probe.
+3. **Broken links.** `.gitignore` drops `*.log`, so the rehearsal logs of #233 did not land. #240 added them as `.txt`.
+
+## Left for the user
+
+- Remove the old Bitnami folders `/var/lib/keycloak-ha/db-0` (dm) and `/var/lib/keycloak-ha/db-1` (ds-1)
+  when you are happy. This needs your approval.
+- The postgres-exporter stack comments still say "Bitnami". Changing them changes the stacks, so it waits for the
+  next exporter update (P3 item 28).
+- Split-brain risk is the same as before (2 nodes, no witness). A repmgr witness on ds-2 is a possible follow-up.
+- The backups in `/nfs/dockermaster/docker/keycloak-ha/backups/` are manual. There is no schedule yet.
