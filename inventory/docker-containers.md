@@ -259,7 +259,8 @@
   - **HA:** Raft node 2 of 3 (voter)
   - Purpose: Vault cluster peer
 
-- **minio-minio-1** — `minio/minio:latest`
+- **minio-minio-1** — `docker.io/pgsty/silo:RELEASE.2026-11-12T00-00-00Z`
+  - Image: PGSTY Silo (MinIO fork), pinned by digest since 2026-12-05
   - Network: `docker-servers-net` (192.168.59.17)
   - Volumes: `/nfs/dockermaster/docker/MinIO/minio-data` (NFS)
   - **HA:** site replication peer 1 (paired with minio-2 on ds-2)
@@ -392,9 +393,10 @@
   - **HA:** Raft node 3 of 3 (voter)
   - Purpose: Vault cluster peer
 
-- **minio-2-minio-1** — `minio/minio:latest`
+- **minio-2-minio-1** — `docker.io/pgsty/silo:RELEASE.2026-11-12T00-00-00Z`
+  - Image: PGSTY Silo (MinIO fork), pinned by digest since 2026-12-05
   - Network: `docker-servers-net` (192.168.59.37)
-  - Volumes: `/var/lib/minio-data` (local disk — storage-level HA from ds-1's NFS)
+  - Volumes: `/nfs/dockermaster/docker/MinIO/minio-2-data` (NFS, since 2026-05-27)
   - **HA:** site replication peer 2 (bidirectional active-active)
   - Purpose: MinIO S3 replica
 

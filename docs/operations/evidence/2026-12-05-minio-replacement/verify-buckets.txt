@@ -1,0 +1,84 @@
+# Post-window verification, started 2026-12-05T03:28:05Z by p0-minio
+
+## m1 (minio-minio-1 on dockerserver-1)
+image=sha256:f8cec3d6c63585d664c035acecfacb92dc974ab70c1f57a528d5baa3c224e082 cfg=docker.io/pgsty/silo:RELEASE.2026-11-12T00-00-00Z@sha256:c20d112390b9a9ce8c11b8af95ad35bcaa62f4759663c09c936cd8d2b511f329 health=healthy mounts=/nfs/dockermaster/docker/MinIO/minio-data
+silo version RELEASE.2026-11-12T00-00-00Z (commit-id=44e848fedf8cec3d8c0da4b1aa8422390a2b7a8b)
+ready: ok (200, 1ms)
+healthcheck_ready_rc=0
+health_cluster=200
+{"version":"1","format":"xl-single","id":"2389fe85-18cd-4260-91b4-7bfe4a888535","xl":{"ver
+9.4MiB	16 objects	firmware
+24B	1 object	homelab
+1.5GiB	5706 objects	mbx-craftaudible
+563KiB	91 objects	obsidian
+0B	0 objects	testbucket2
+168KiB	2 objects	tfstate
+147GiB	6816 objects	thanos
+0B	0 objects	thanos-k8s-lab
+0B	0 objects	velero-k8s-lab
+
+743 GiB Used, 9 Buckets, 34,454 Objects, 63,290 Versions, 21,830 Delete Markers
+1 drive online, 0 drives offline, EC:0
+Bucket replication status:
+●  9/9 Buckets in sync
+
+Policy replication status:
+●  14/14 Policies in sync
+
+User replication status:
+●  4/4 Users in sync
+
+Group replication status:
+No Groups present
+
+ILM Expiry Rules replication status:
+No ILM Expiry Rules present
+
+Object replication status:
+Replication status since 3 minutes
+Summary:
+Replicated:    0 objects (0 B)
+Queued:        ● 0 objects, (0 B) (avg: 0 objects, 0 B; max: 0 objects, 0 B)
+Received:      0 objects (0 B)
+
+## m2 (minio-2-minio-1 on dockerserver-2)
+image=sha256:f8cec3d6c63585d664c035acecfacb92dc974ab70c1f57a528d5baa3c224e082 cfg=docker.io/pgsty/silo:RELEASE.2026-11-12T00-00-00Z@sha256:c20d112390b9a9ce8c11b8af95ad35bcaa62f4759663c09c936cd8d2b511f329 health=healthy mounts=/nfs/dockermaster/docker/MinIO/minio-2-data
+silo version RELEASE.2026-11-12T00-00-00Z (commit-id=44e848fedf8cec3d8c0da4b1aa8422390a2b7a8b)
+ready: ok (200, 1ms)
+healthcheck_ready_rc=0
+health_cluster=200
+{"version":"1","format":"xl-single","id":"1f9c182e-69b5-4b11-9e06-64378db02b45","xl":{"ver
+5.9MiB	10 objects	firmware
+0B	0 objects	homelab
+1.5GiB	5706 objects	mbx-craftaudible
+563KiB	91 objects	obsidian
+0B	0 objects	testbucket2
+170KiB	1 object	tfstate
+97GiB	11187 objects	thanos
+0B	0 objects	thanos-k8s-lab
+0B	0 objects	velero-k8s-lab
+
+297 GiB Used, 9 Buckets, 17,128 Objects, 24,137 Versions, 134 Delete Markers
+1 drive online, 0 drives offline, EC:0
+Bucket replication status:
+●  9/9 Buckets in sync
+
+Policy replication status:
+●  14/14 Policies in sync
+
+User replication status:
+●  4/4 Users in sync
+
+Group replication status:
+No Groups present
+
+ILM Expiry Rules replication status:
+No ILM Expiry Rules present
+
+Object replication status:
+Replication status since 5 minutes
+Summary:
+Replicated:    0 objects (0 B)
+Queued:        ● 0 objects, (0 B) (avg: 0 objects, 0 B; max: 0 objects, 0 B)
+Received:      0 objects (0 B)
+# end 2026-12-05T03:32:15Z

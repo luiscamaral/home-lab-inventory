@@ -1,0 +1,50 @@
+# Pre-window baseline refresh, collected 2026-12-05T03:17:26Z by p0-minio. Read-only.
+
+## m1
+9.4MiB	16 objects	firmware
+24B	1 object	homelab
+1.5GiB	5706 objects	mbx-craftaudible
+563KiB	91 objects	obsidian
+0B	0 objects	testbucket2
+168KiB	2 objects	tfstate
+147GiB	6816 objects	thanos
+0B	0 objects	thanos-k8s-lab
+0B	0 objects	velero-k8s-lab
+743 GiB Used, 9 Buckets, 34,454 Objects, 63,290 Versions, 21,830 Delete Markers
+1 drive online, 0 drives offline, EC:0
+Bucket replication status:
+●  9/9 Buckets in sync
+
+Policy replication status:
+●  8/8 Policies in sync
+
+User replication status:
+●  4/4 Users in sync
+
+## m2
+5.9MiB	10 objects	firmware
+0B	0 objects	homelab
+1.5GiB	5706 objects	mbx-craftaudible
+563KiB	91 objects	obsidian
+0B	0 objects	testbucket2
+170KiB	1 object	tfstate
+98GiB	11187 objects	thanos
+0B	0 objects	thanos-k8s-lab
+0B	0 objects	velero-k8s-lab
+297 GiB Used, 9 Buckets, 17,128 Objects, 24,137 Versions, 134 Delete Markers
+1 drive online, 0 drives offline, EC:0
+Bucket replication status:
+●  9/9 Buckets in sync
+
+Policy replication status:
+●  8/8 Policies in sync
+
+User replication status:
+●  4/4 Users in sync
+
+compact restarts=17663 status=running
+thanos_bucket_store_blocks_loaded 2033
+   3 http://192.168.59.17:9000 HEAD-bucket=200 GET-01KR8Z3NFT000EWVP1HJVSDEW4/index=200
+   3 http://192.168.59.37:9000 HEAD-bucket=200 GET-01KR8Z3NFT000EWVP1HJVSDEW4/index=200
+   3 https://s3.d.lcamaral.com HEAD-bucket=200 GET-01KR8Z3NFT000EWVP1HJVSDEW4/index=200
+# end 2026-12-05T03:21:46Z
