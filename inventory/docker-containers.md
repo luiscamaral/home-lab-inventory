@@ -120,16 +120,14 @@
   - **HA:** Infinispan cluster with keycloak-2 (jdbc-ping discovery via `jgroups_ping` table)
   - Purpose: SSO identity provider (`auth.cf.lcamaral.com`)
 
-- **keycloak-db-0** — `bitnamilegacy/postgresql-repmgr:17.6.0`
+- **keycloak-db-0** — `zot.d.lcamaral.com/homelab/postgres-repmgr:17.12-repmgr5.5.1-r1`
+  - Was `bitnamilegacy/postgresql-repmgr:17.6.0` until 2026-12-05
   - Network: `docker-servers-net` (192.168.59.44)
-  - Volumes: NFS-backed
-  - **HA:** repmgr primary (or standby after failover); paired with keycloak-db-1 on ds-1
+  - Volumes: local disk `/var/lib/keycloak-ha/db-0-pg17`. The Bitnami data stays in
+    `/var/lib/keycloak-ha/db-0` until the user approves its removal.
+  - **HA:** repmgr primary or standby (check live); paired with keycloak-db-1 on ds-1
   - Purpose: PostgreSQL backing store for Keycloak cluster
-  - **Env tweak:** `POSTGRESQL_PGCTLTIMEOUT=600` added 2026-04-13 so the
-    standby-rejoin path survives long WAL catch-up. Matching setting on
-    keycloak-db-1. Primary also has `wal_sender_timeout=0` set via
-    `ALTER SYSTEM` (persisted in `postgresql.auto.conf` in the data
-    volume). See commits `4aa8d6f` and `7172d61`.
+  - Image source and runbook: `dockermaster/docker/postgres-repmgr/README.md`
 
 - **homelab-portal** — `zot.d.lcamaral.com/homelab/homelab-portal:latest` (from zot since 2026-11-06)
   - Networks: `docker-servers-net` (192.168.59.18) + `rproxy` bridge (172.24.0.9)

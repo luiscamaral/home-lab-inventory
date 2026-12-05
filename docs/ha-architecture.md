@@ -129,12 +129,18 @@ giving locality and isolation.
 
 | Node | Host | IP | Storage |
 |---|---|---|---|
-| keycloak-db-0 | dockermaster | `192.168.59.44` | NFS |
-| keycloak-db-1 | dockerserver-1 | `192.168.59.54` | Local disk |
+| keycloak-db-0 | dockermaster | `192.168.59.44` | Local disk `/var/lib/keycloak-ha/db-0-pg17` |
+| keycloak-db-1 | dockerserver-1 | `192.168.59.54` | Local disk `/var/lib/keycloak-ha/db-1` (Bitnami for now) |
 
-- **Image:** `bitnamilegacy/postgresql-repmgr:17.6.0`
+- **Image:** `zot.d.lcamaral.com/homelab/postgres-repmgr:17.12-repmgr5.5.1-r1`, built from the official
+  `postgres:17.12-bookworm` and the PGDG repmgr package. It replaces
+  `bitnamilegacy/postgresql-repmgr:17.6.0`, which is frozen since 2025-08-27.
+  Migration of 2026-12-05: `docs/operations/evidence/2026-12-05-keycloak-db-migration/`.
+  Source, start-up logic and runbook: `dockermaster/docker/postgres-repmgr/README.md`.
 - **Replication:** PostgreSQL streaming replication, managed by repmgr
-- **Failover:** automatic via `repmgrd` (promotes standby when primary goes down)
+- **Failover:** automatic via `repmgrd` (promotes the standby about 30 s after the primary goes down).
+  A failed primary rejoins as a standby through `pg_rewind` (`wal_log_hints=on`).
+- **Backups:** `pg_dump` files in `/nfs/dockermaster/docker/keycloak-ha/backups/` (NAS). Steps in the runbook.
 - **Client connection:** Keycloak uses JDBC multi-host URL:
 
   ```text
@@ -270,6 +276,9 @@ automatically after a host reboot. Changed to `restart: unless-stopped`
 across all affected stacks (commit `71ca18a`).
 
 ### Keycloak DB HA rejoin after long gaps
+
+> History. This applies to the Bitnami image. The new image sets `wal_sender_timeout=0` in its own
+> `postgresql.conf` and waits up to 600 s for postgres to start.
 
 Bitnami `postgresql-repmgr` has a 60s default `POSTGRESQL_PGCTLTIMEOUT`
 that is too short when a standby needs to replay hours of WAL after
