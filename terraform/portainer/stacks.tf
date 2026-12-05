@@ -827,7 +827,7 @@ resource "portainer_stack" "pve_exporter" {
 
 # ──────────────────────────────────────────────
 # Watchtower → dockerserver-1
-# Auto-updates opted-in containers daily at 4 AM
+# Auto-updates opted-in containers daily at 4:30 AM (dockermaster at 4 AM)
 # ──────────────────────────────────────────────
 resource "portainer_stack" "watchtower" {
   name            = "watchtower"
@@ -846,6 +846,13 @@ resource "portainer_stack" "watchtower" {
   env {
     name  = "WATCHTOWER_MACVLAN_IP"
     value = "192.168.59.36"
+  }
+
+  # Daily update run. dockermaster runs at 04:00 and ds-1 at 04:30, so the two
+  # cloudflared tunnel replicas never restart at the same time.
+  env {
+    name  = "WATCHTOWER_SCHEDULE"
+    value = "0 30 4 * * *"
   }
 }
 
@@ -870,6 +877,13 @@ resource "portainer_stack" "watchtower_dm" {
   env {
     name  = "WATCHTOWER_MACVLAN_IP"
     value = "192.168.59.33"
+  }
+
+  # Daily update run. dockermaster runs at 04:00 and ds-1 at 04:30, so the two
+  # cloudflared tunnel replicas never restart at the same time.
+  env {
+    name  = "WATCHTOWER_SCHEDULE"
+    value = "0 0 4 * * *"
   }
 }
 

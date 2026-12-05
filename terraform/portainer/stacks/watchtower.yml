@@ -21,11 +21,16 @@ services:
     environment:
       DOCKER_API_VERSION: "1.40"
       TZ: America/Denver
-      WATCHTOWER_SCHEDULE: "0 0 4 * * *"
+      # Set per host in stacks.tf (dockermaster 04:00, ds-1 04:30).
+      WATCHTOWER_SCHEDULE: ${WATCHTOWER_SCHEDULE}
       WATCHTOWER_LABEL_ENABLE: "true"
       WATCHTOWER_CLEANUP: "true"
       WATCHTOWER_ROLLING_RESTART: "true"
       WATCHTOWER_HTTP_API_UPDATE: "true"
+      # Without this, HTTP_API_UPDATE turns off the schedule. The log then says
+      # "Periodic runs are not enabled" and nothing updates. Seen on both hosts
+      # from at least 2026-10-04 until 2026-12-04.
+      WATCHTOWER_HTTP_API_PERIODIC_POLLS: "true"
       WATCHTOWER_HTTP_API_METRICS: "true"
       WATCHTOWER_HTTP_API_TOKEN: ${WATCHTOWER_API_TOKEN}
     volumes:
