@@ -977,15 +977,17 @@ resource "portainer_stack" "freeswitch" {
 
 # ──────────────────────────────────────────────
 # Keycloak DB HA cluster — PostgreSQL with repmgr
-# Node 0 (primary) on dockermaster, Node 1 (standby) on dockerserver-1
-# Auto-failover via repmgr; JDBC clients use multi-host URL
+# Node 0 on dockermaster, node 1 on dockerserver-1. Either can be primary (check live).
+# Auto-failover via repmgrd; JDBC clients use a multi-host URL.
+# Image: homelab/postgres-repmgr, source dockermaster/docker/postgres-repmgr/ (README there).
+# The image is pushed to zot before an apply; `compose up` pulls it when it is missing.
 # ──────────────────────────────────────────────
 resource "portainer_stack" "keycloak_db_0" {
   name            = "keycloak-db-0"
   endpoint_id     = var.endpoint_id
   deployment_type = "standalone"
   method          = "string"
-  pull_image      = false # cached bitnamilegacy/postgresql-repmgr:17.6.0 on dm — avoid Docker Hub proxy failure on recreate
+  pull_image      = false # pulled from zot by `compose up` when missing; the tag is never reused
 
   stack_file_content = file("${path.module}/stacks/keycloak-db-0.yml")
 

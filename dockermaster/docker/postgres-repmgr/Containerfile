@@ -1,0 +1,30 @@
+# PostgreSQL 17 + repmgr for the Keycloak DB pair (stacks keycloak-db-0 and keycloak-db-1).
+# Replaces bitnamilegacy/postgresql-repmgr:17.6.0, which gets no updates since 2025-08-27.
+#
+# Base: the official postgres image, Debian bookworm variant. Bookworm has glibc 2.36, the same as
+# the Bitnami image. So a physical copy (pg_basebackup) of the Bitnami data keeps the same collation
+# rules, and the text indexes stay valid. Move to trixie only with a dump and restore.
+# repmgr: the PGDG package postgresql-17-repmgr (GPL-3, EDB). Its SQL extension version is 5.5, the
+# same as the live cluster, so a node on this image joins the Bitnami cluster without a change.
+#
+# Named Containerfile, not Dockerfile, on purpose: build-images.yml and build-multi-type-images.yml
+# build every `Dockerfile` and push it to ghcr.io. This image goes to Zot only (golden rule).
+# Build and push: see README.md in this folder. Lint: `hadolint Containerfile`.
+FROM postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
+
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
+ARG REPMGR_DEB_VERSION=5.5.1-2.pgdg12+1
+
+RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      "postgresql-17-repmgr=${REPMGR_DEB_VERSION}" \
+ && rm -rf /var/lib/apt/lists/* \
+ && install -d -o postgres -g postgres -m 0750 /etc/repmgr /run/repmgr
+
+COPY --chmod=0644 postgresql.conf pg_hba.conf /etc/postgresql/
+COPY --chmod=0755 pg-repmgr-entrypoint.sh /usr/local/bin/pg-repmgr-entrypoint.sh
+
+ENV PGDATA=/var/lib/postgresql/data
+STOPSIGNAL SIGTERM
+ENTRYPOINT ["/usr/local/bin/pg-repmgr-entrypoint.sh"]
