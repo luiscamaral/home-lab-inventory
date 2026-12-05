@@ -1,0 +1,24 @@
+# collected 2026-12-05T02:52:42Z
+=== dockerserver-1
+nickfedor/watchtower:1.24.3@sha256:849df619799241d19611336404e47d6a1c38373b1da5210aaaa1c3abd70d4187 created=2026-12-05T02:49:43.115397276Z
+time=2026-12-04T19:49:45-07:00 level=info msg="Watchtower 1.24.3 using Docker API v1.54"
+time=2026-12-04T19:49:45-07:00 level=info msg="Using no notifications"
+time=2026-12-04T19:49:45-07:00 level=info msg="HTTP API and periodic updates enabled"
+time=2026-12-04T19:49:45-07:00 level=info msg="Next scheduled run: 2026-12-05 04:30:00 MST in 8 hours 40 minutes 14 seconds"
+time=2026-12-04T19:49:45-07:00 level=info msg="HTTP API server is enabled" host=0.0.0.0 notify=no port=8080 tls=false
+time=2026-12-04T19:50:00-07:00 level=info msg="Received HTTP API update request" method=POST notify=no path=/v1/update
+time=2026-12-04T19:50:02-07:00 level=warn msg="Digest retrieval failed, falling back to full pull" error="registry denied access to the repository: status 401 Unauthorized" container=minio-minio-1 image=minio/minio:latest notify=no
+time=2026-12-04T19:50:13-07:00 level=warn msg="Could not pull image" error="Error response from daemon: Head \"https://zot.d.lcamaral.com/v2/homelab/homelab-portal/manifests/latest\": no basic auth credentials" container=homelab-portal-2 engine=Docker image=zot.d.lcamaral.com/homelab/homelab-portal:latest
+time=2026-12-04T19:50:13-07:00 level=info msg="Update session completed" failed=0 notify=no scanned=6 skipped=1 updated=0
+time=2026-12-04T19:50:13-07:00 level=info msg=Success ip=192.168.0.4 latency=12.421759705s method=POST notify=no path=/v1/update requestId=qVG6mMHngBVbi_oIPVDIHF2k6xRrhjdlXOIPbGUYNDY status=200
+=== dockermaster
+nickfedor/watchtower:1.24.3@sha256:849df619799241d19611336404e47d6a1c38373b1da5210aaaa1c3abd70d4187 created=2026-12-05T02:50:40.266784242Z
+time=2026-12-04T19:50:49-07:00 level=info msg="Watchtower 1.24.3 using Docker API v1.54"
+time=2026-12-04T19:50:49-07:00 level=info msg="Using no notifications"
+time=2026-12-04T19:50:49-07:00 level=info msg="HTTP API and periodic updates enabled"
+time=2026-12-04T19:50:49-07:00 level=info msg="Next scheduled run: 2026-12-05 04:00:00 MST in 8 hours 9 minutes 10 seconds"
+time=2026-12-04T19:50:49-07:00 level=info msg="HTTP API server is enabled" host=0.0.0.0 notify=no port=8080 tls=false
+time=2026-12-04T19:51:01-07:00 level=info msg="Received HTTP API update request" method=POST notify=no path=/v1/update
+time=2026-12-04T19:51:19-07:00 level=warn msg="Could not pull image" error="Error response from daemon: failed to resolve reference \"zot.d.lcamaral.com/homelab/homelab-portal:latest\": pull access denied, repository does not exist or may require authorization: authorization failed: no basic auth credentials" container=homelab-portal engine=Docker image=zot.d.lcamaral.com/homelab/homelab-portal:latest
+time=2026-12-04T19:51:19-07:00 level=info msg="Update session completed" failed=0 notify=no scanned=3 skipped=1 updated=0
+time=2026-12-04T19:51:19-07:00 level=info msg=Success ip=192.168.0.4 latency=18.025960847s method=POST notify=no path=/v1/update requestId=6IZoMdD6GoOAgoyiGjc1jEd8Nz4Q5Dl21xzLaAUIRaU status=200
