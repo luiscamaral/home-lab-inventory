@@ -866,17 +866,13 @@ resource "portainer_stack" "watchtower_dm" {
   deployment_type = "standalone"
   method          = "string"
 
-  stack_file_content = file("${path.module}/stacks/watchtower.yml")
+  # Own file: no macvlan IP, API published on 192.168.48.44:18080 instead.
+  # See the header of stacks/watchtower-dm.yml.
+  stack_file_content = file("${path.module}/stacks/watchtower-dm.yml")
 
   env {
     name  = "WATCHTOWER_API_TOKEN"
     value = data.vault_kv_secret_v2.watchtower.data["api_token"]
-  }
-
-  # Phase 3a: macvlan IP for Prometheus scrape of /v1/metrics on :8080
-  env {
-    name  = "WATCHTOWER_MACVLAN_IP"
-    value = "192.168.59.33"
   }
 
   # Daily update run. dockermaster runs at 04:00 and ds-1 at 04:30, so the two
