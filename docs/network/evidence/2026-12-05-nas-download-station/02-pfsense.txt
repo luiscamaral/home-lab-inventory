@@ -1,0 +1,94 @@
+Collected UTC: 2026-12-05T01:20:43Z
+Source: ssh pfsense (root, read-only PHP config reads and pfctl).
+
+## miniupnpd process
+miniupnpd is not running.
+## miniupnpd live config (config.xml)
+enable=on
+enable_upnp=on
+enable_natpmp=on
+ext_iface=wan
+iface_array=lan,opt2,opt3,opt5
+enable_stun=on
+stun_host=stun.l.google.com
+stun_port=19302
+overridewanip=
+download=
+upload=
+upnpqueue=
+presentationurl=
+modelnumber=
+logpackets=
+sysuptime=
+permdefault=on
+row=[{"permuser":"allow 1024-65535 192.168.0.32 1024-65535"},{"permuser":"allow 1024-65535 192.168.0.38 1024-65535"},{"permuser":"allow 1024-65535 192.168.0.49 1024-65535"}]
+## /var/etc/miniupnpd.conf
+-rw-r--r--  1 root wheel 514 Nov 28 16:01 /var/etc/miniupnpd.conf
+ext_ifname=igc0
+port=2189
+listening_ip=igc3
+listening_ip=ix0.10
+listening_ip=ix0.28
+listening_ip=ix0.205
+secure_mode=yes
+presentation_url=http://192.168.32.33:56880/
+uuid=c8db313a-290e-9943-f28a-a233ab0ab0f
+serial=C8DB313A
+model_number=26.07.2-RELEASE
+allow 1024-65535 192.168.0.32 1024-65535
+allow 1024-65535 192.168.0.38 1024-65535
+allow 1024-65535 192.168.0.49 1024-65535
+deny 1-65535 0.0.0.0/0 1-65535
+enable_upnp=yes
+enable_pcp_pmp=yes
+ext_perform_stun=yes
+ext_stun_host=stun.l.google.com
+ext_stun_port=19302
+## miniupnpd log lines
+Nov 26 19:50:51 pfsense php[751]: NOTICE miniupnpd: Starting service on interface: lan, opt2, opt3, opt5
+Nov 26 22:20:10 pfsense php[751]: NOTICE miniupnpd: Starting service on interface: lan, opt2, opt3, opt5
+Nov 26 23:53:16 pfsense php[45031]: NOTICE [Config] Configuration Change: (system): security: block list and UPnP set by scripts/sync-pfsense-security.py
+Nov 26 23:53:16 pfsense php[45031]: NOTICE miniupnpd: Stopping service: miniupnpd disabled
+Nov 27 01:00:53 pfsense php[615]: NOTICE [Config] Configuration Change: lamaral@127.0.0.1[192.168.0.7] (Local Database): UPnP IGD & PCP: saved settings
+Nov 27 01:01:38 pfsense php[63232]: NOTICE [Config] Configuration Change: lamaral@127.0.0.1[192.168.0.7] (Local Database): UPnP IGD & PCP: saved settings
+Nov 27 01:01:38 pfsense php[63232]: NOTICE miniupnpd: Starting service on interface: lan, opt2, opt3, opt5
+## uptime
+ 6:20PM  up 6 days,  2:20, 1 user, load averages: 0.51, 0.34, 0.31
+## WAN1 / default route
+	inet 136.38.130.122 netmask 0xfffff000 broadcast 136.38.143.255
+default            136.38.128.1       UGS            igc0
+## port forwards (all)
+Redirect DNS Queries to Local -> opt2ip:53
+HTTPS to rproxy (WAN2) -> 192.168.59.28:443
+HTTP to rproxy (WAN2) -> 192.168.59.28:443
+Redirect DNS Queries to Local -> opt2ip:53
+Redirect any internal query to these servers to 192.168.4.0 -> 192.168.4.1:
+Redirect DNS Queries to Local -> opt2ip:53
+Redirect any internal query to these servers to 192.168.4.0 -> 192.168.4.1:
+Redirect DNS Queries to Local -> opt2ip:53
+Redirect any internal query to these servers to 192.168.4.0 -> 192.168.4.1:
+RustServer (hbbs) -> 192.168.59.10:21114
+RustServer (hbbs) -> 192.168.59.10:21116
+RustServer (hbbr) -> 192.168.59.11:21117
+RustServer (hbbs) -> 192.168.59.10:21118
+RustServer (hbbr) -> 192.168.59.11:21119
+Andre Minecraft Server -> 192.168.0.27:19132 DISABLED
+HTTPS to rproxy (WAN1) -> 192.168.59.28:443
+HTTP to rproxy (WAN1) -> 192.168.59.28:443
+outbound mode=hybrid
+## pf states for NAS P2P ports
+total: 606
+tcp 16891: 0
+ix0.10 udp 54.193.129.232:6881 <- 192.168.2.50:6881       MULTIPLE:MULTIPLE
+igc0 udp 136.38.130.122:23111 (192.168.2.50:6881) -> 54.193.129.232:6881       MULTIPLE:MULTIPLE
+ix0.10 udp 45.58.163.172:6889 <- 192.168.2.50:6881       MULTIPLE:MULTIPLE
+igc0 udp 136.38.130.122:55053 (192.168.2.50:6881) -> 45.58.163.172:6889       MULTIPLE:MULTIPLE
+ix0.10 udp 110.135.3.50:6881 <- 192.168.2.50:6881       MULTIPLE:MULTIPLE
+igc0 udp 136.38.130.122:33454 (192.168.2.50:6881) -> 110.135.3.50:6881       MULTIPLE:MULTIPLE
+## DHCP names
+192.168.0.32 PS5LA.home.lcamaral.com.
+192.168.0.38 PS5LA-Ethernet.home.lcamaral.com.
+192.168.0.49 computer-andre.home.lcamaral.com.
+192.168.0.50 nas.home.lcamaral.com.
+192.168.1.50 snas.home.lcamaral.com.
+192.168.2.50 tnas.home.lcamaral.com.

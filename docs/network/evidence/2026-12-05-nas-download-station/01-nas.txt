@@ -1,0 +1,104 @@
+Collected UTC: 2026-12-05T01:20:35Z
+Source: ssh nas (DSM, user lamaral, no sudo). Read-only.
+
+## DSM
+buildnumber="90080"
+productversion="7.4.1"
+## Download Station settings.conf (nzb fields omitted)
+filehosting_server="http://update.synology.com/filehostupdate/getfilehosts.php"
+btsearch_server="https://update.synology.com/btsearchupdate/getServerInfo.php"
+download_bt_cache_limit="32"
+download_schedule_enable="no"
+download_schedule="111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111"
+download_rss_update_interval="86400"
+download_order="request"
+download_ul_rate=3500
+download_dl_rate=0
+download_http_dl_rate="0"
+download_start_port=16891
+download_port_map_enabled="no"
+download_seeding_interval=43800
+download_seeding_ratio=0
+download_enable_dht="yes"
+download_dhtport="6881"
+download_btencrypt=always
+download_btmaxpeers=30
+download_maxtasks="10"
+download_nzb_server=""
+download_nzb_port="119"
+download_nzb_auth="no"
+download_nzb_numconn=4
+download_nzb_encryption="no"
+download_ftpmax_enable="no"
+download_ftpmax="3"
+download_email_notification="0"
+download_desktop_notification="0"
+download_maxtasks_limit="80"
+download_enable_bt_port_forwarding=yes
+download_enable_amule=yes
+download_amule_auto_update_server=1
+download_amule_auto_connect=1
+download_amule_ul_rate=2048
+download_seeding_auto_remove=yes
+## aMule amule.conf (selected keys)
+MaxUpload=2048
+MaxDownload=0
+Port=4662
+UDPPort=4672
+UPnPEnabled=0
+UPnPTCPPort=50000
+ConnectToKad=1
+ConnectToED2K=1
+UDPEnable=1
+AcceptExternalConnections=1
+ECAddress=localhost
+Port=4711
+IsClientCryptLayerSupported=1
+IsClientCryptLayerRequired=0
+## processes
+root     /var/packages/DownloadStation/target/sbin/transmissiond --pid-file /tmp/synodl_transmissiond.pid --log-level=error --logfile /var/services/download/transmissiond.log --config-dir /var/services/download/transmissiond
+root     /var/packages/DownloadStation/target/sbin/synodl-transmissiond-monitor
+root     /var/packages/DownloadStation/target/sbin/amuled -f -p /tmp/synodl_amuled.pid
+## listening ports
+tcp        0      0 127.0.0.1:4712          0.0.0.0:*               LISTEN
+tcp        0      0 0.0.0.0:4662            0.0.0.0:*               LISTEN
+tcp        0      0 0.0.0.0:16891           0.0.0.0:*               LISTEN
+tcp6       0      0 :::16891                :::*                    LISTEN
+udp        0      0 0.0.0.0:6881            0.0.0.0:*
+udp        0      0 0.0.0.0:4665            0.0.0.0:*
+udp        0      0 0.0.0.0:4672            0.0.0.0:*
+udp6       0      0 :::6881                 :::*
+## IPv4 addresses
+5: eth0    inet 192.168.0.50/20 brd 192.168.15.255 scope global eth0\       valid_lft forever preferred_lft forever
+9: bond0.1    inet 192.168.32.50/26 brd 192.168.32.63 scope global bond0.1\       valid_lft forever preferred_lft forever
+10: bond0.10    inet 192.168.1.50/20 brd 192.168.15.255 scope global bond0.10\       valid_lft forever preferred_lft forever
+11: eth4.10    inet 192.168.2.50/20 brd 192.168.15.255 scope global eth4.10\       valid_lft forever preferred_lft forever
+## IPv6 global
+none
+## routes
+default via 192.168.4.1 dev eth4.10  src 192.168.2.50
+192.168.0.0/20 dev eth0  proto kernel  scope link  src 192.168.0.50
+192.168.0.0/20 dev bond0.10  proto kernel  scope link  src 192.168.1.50
+192.168.0.0/20 dev eth4.10  proto kernel  scope link  src 192.168.2.50
+192.168.32.0/26 dev bond0.1  proto kernel  scope link  src 192.168.32.50
+0:	from all lookup local
+2:	from all lookup static-table
+8:	from 192.168.0.50 lookup eth0-table
+10:	from 192.168.1.50 lookup bond0.10-table
+11:	from 192.168.32.50 lookup bond0.1-table
+13:	from 192.168.2.50 lookup eth4.10-table
+32766:	from all lookup main
+32767:	from all lookup default
+## VPN-type interfaces
+none
+## transmission blocklists
+0
+## egress public IP per source (https://ipinfo.io)
+src=default -> {"ip":"136.38.130.122","hostname":"136-38-130-122.googlefiber.net","city":"SaltLakeCity","region":"Utah","country":"US","loc":"40.7608,-111.8911","org":"AS16591
+
+src=192.168.0.50 -> {"ip":"136.38.130.122","hostname":"136-38-130-122.googlefiber.net","city":"SaltLakeCity","region":"Utah","country":"US","loc":"40.7608,-111.8911","org":"AS16591
+
+src=192.168.1.50 ->
+src=192.168.2.50 -> {"ip":"136.38.130.122","hostname":"136-38-130-122.googlefiber.net","city":"SaltLakeCity","region":"Utah","country":"US","loc":"40.7608,-111.8911","org":"AS16591
+
+src=192.168.32.50 -> {"ip":"136.38.130.122","hostname":"136-38-130-122.googlefiber.net","city":"SaltLakeCity","region":"Utah","country":"US","loc":"40.7608,-111.8911","org":"AS16591
