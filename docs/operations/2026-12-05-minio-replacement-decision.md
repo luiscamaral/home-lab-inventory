@@ -98,12 +98,15 @@ copy of about 1 TB, new metrics names, new dashboards and new IAM tooling.
 The switch ran on 2026-12-05 between 03:26Z and 03:34Z. S3 was down for about one minute.
 Record: `evidence/2026-12-05-minio-replacement/window-log.md`.
 
-Open items. Each one needs the user's decision before anything runs:
+Updated 2026-12-05T10:30Z. Record: `evidence/2026-12-05-minio-replacement/lifecycle-and-ghosts.md`.
 
-| Item | State | Note |
-| --- | --- | --- |
-| Delete the NAS snapshot `servers@GMT-07-2026.12.04-20.26.50` (`minio-pre-silo-20261205`) | **due 2026-12-19**, needs approval | Locked, read-only. It is the rollback point. The NAS frees no space from deletes in the share until it is gone |
-| Lifecycle rules for old versions (`thanos`, `mbx-craftaudible`) | PR #237, draft, not applied | Frees about 590 GiB on minio-1 (743 GiB used for 147 GiB of current data). Deletes old versions for good. The snapshot holds them until it is deleted |
-| thanos-compact loop on partial blocks on minio-2 | PR #242, draft runbook | Recommended: point the compactor and ruler at minio-1 |
-| The two sites hold different Thanos objects | analysis in `evidence/2026-12-05-minio-replacement/replication-and-oidc.md` | All writes since October are on both sites. The difference dates from May to September |
-| Legacy `dockermaster/docker/compose/minio/docker-compose.yml` still names `minio/minio:latest` | not deployed | Remove or update in a clean-up PR |
+| Item | State |
+| --- | --- |
+| NAS snapshot `servers@GMT-07-2026.12.04-20.26.50` | **deleted** 2026-12-05 10:23Z with user approval |
+| Lifecycle rules (`thanos`, `mbx-craftaudible`) | **live** on both sites (PR #237, #248). minio-1 743 GiB to 149 GiB, minio-2 297 GiB to 99 GiB |
+| Ghost blocks on minio-2 (2,302 blocks) | **removed** with user approval. thanos-compact stopped looping |
+| thanos-store 429s from Silo | **fixed** (PR #250, `max_conns_per_host: 256`) |
+| Legacy `dockermaster/docker/compose/minio` | removed (PR #251) |
+| PR #242 (compactor runbook) | closed, problem gone |
+| minio-2 lacks 239 blocks (99 GiB) | **open**, needs a decision. Method: `minio2-repair-analysis.md` step 1 |
+| Grafana 7-month query times out at about 60 s | **open**. Wait for compaction first. Option A: `timeout: 300` on the Thanos datasource |
