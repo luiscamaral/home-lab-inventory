@@ -1,0 +1,36 @@
+# Post-window monitoring checks, 2026-12-05T03:32:34Z
+## Prometheus 192.168.59.19:9090
+minio minio-1 up 2026-12-05T03:32:35
+minio minio-2 up 2026-12-05T03:32:30
+thanos thanos-compact down 2026-12-05T03:32:22 Get "http://192.168.59.51:10902/metrics": dial tcp 192.168.59.51:10902: connect: no route to host
+thanos thanos-rule up 2026-12-05T03:32:22
+thanos thanos-sidecar-1 up 2026-12-05T03:32:24
+thanos thanos-sidecar-2 up 2026-12-05T03:32:35
+thanos thanos-store-gw up 2026-12-05T03:32:33
+thanos thanos-query up 2026-12-05T03:32:21
+## Prometheus 192.168.4.237:9090
+minio minio-1 up 2026-12-05T03:32:30
+minio minio-2 up 2026-12-05T03:32:28
+thanos thanos-sidecar-2 up 2026-12-05T03:32:23
+thanos thanos-store-gw up 2026-12-05T03:32:26
+thanos thanos-query up 2026-12-05T03:32:32
+thanos thanos-sidecar-1 up 2026-12-05T03:32:32
+## minio_cluster_capacity_usable_free_bytes (59.19)
+minio-1 [1796441556.27, '2224285286400']
+minio-2 [1796441556.27, '2224272310272']
+## thanos store 59.21
+thanos_bucket_store_blocks_loaded 2033
+thanos_objstore_bucket_operation_failures_total{bucket="thanos",operation="attributes"} 0
+thanos_objstore_bucket_operation_failures_total{bucket="thanos",operation="delete"} 0
+thanos_objstore_bucket_operation_failures_total{bucket="thanos",operation="exists"} 91
+thanos_objstore_bucket_operation_failures_total{bucket="thanos",operation="get"} 0
+thanos_objstore_bucket_operation_failures_total{bucket="thanos",operation="get_range"} 65
+thanos_objstore_bucket_operation_failures_total{bucket="thanos",operation="iter"} 86
+thanos_objstore_bucket_operation_failures_total{bucket="thanos",operation="upload"} 0
+## thanos query 59.26 stores
+rule 192.168.59.52:10901 lastError= None minTime= 1796264138934
+sidecar 192.168.4.239:10901 lastError= None minTime= 1795831200000
+sidecar 192.168.59.20:10901 lastError= None minTime= 1795831200000
+store 192.168.59.21:10901 lastError= None minTime= 1777780800000
+## long-range query via thanos-query: count(up) at 2026-06-01T00:00Z
+{"status":"success","data":{"resultType":"vector","result":[{"metric":{},"value":[1780272000,"77"]}],"analysis":{}}}
