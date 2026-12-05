@@ -208,7 +208,8 @@ As of 2026-11-10 (`pkg info | grep pfSense-pkg-`): `Avahi` 2.2_10, `Cron` 0.3.8_
 
 `RESTAPI` is third-party and every pfSense upgrade removes it. It was missing
 from 2026-09-12 to 2026-11-10, and again from 2026-11-26 (26.07.2 upgrade). The pinned build is in
-`pfsense/restapi.yml`. Install it with `scripts/sync-pfsense-restapi.py --apply`; see "After a pfSense upgrade" below. Installing it also adds two
+`pfsense/restapi.yml`. Install it with `scripts/sync-pfsense-restapi.py --apply`. See "After a pfSense upgrade"
+below. Installing it also adds two
 hourly cron jobs (`manage.php refreshcache RESTAPIVersionReleasesCache` /
 `AvailablePackageCache`). `pfsense/cron-jobs.yml` intentionally leaves those
 package-managed jobs alone.
