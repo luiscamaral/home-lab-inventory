@@ -168,11 +168,21 @@ No KeycloakDB alert fired in the last 20 minutes. The 37 s switchover stayed bel
    `nomad_admin` answered ping through the gateway right after (0% loss). The switchover ran without a probe.
 3. **Broken links.** `.gitignore` drops `*.log`, so the rehearsal logs of #233 did not land. #240 added them as `.txt`.
 
+### Old Bitnami folders removed
+
+- Approved by the user (through the coordinator) at about 06:48Z, for these two paths only.
+- 06:49Z checks first: both nodes healthy, 0 restarts, db-1 streaming 0 bytes behind. No container mounted the
+  old folders. Sizes: dm `db-0` 76 MB, ds-1 `db-1` 220 MB.
+- Fresh dump `keycloak-20261205T064945Z.dump` (250571 bytes). `sha256sum -c` OK for the dump and the globals.
+  `pg_restore --list` shows 88 table data entries.
+- Removed with `sudo -A rm -rf` on the exact paths `/var/lib/keycloak-ha/db-0` (dm) and
+  `/var/lib/keycloak-ha/db-1` (ds-1). Only `db-0-pg17` and `db-1-pg17` remain in `/var/lib/keycloak-ha/`.
+- 06:49:56Z after: both nodes healthy, 0 restarts, cluster show unchanged, db-1 streaming 0 bytes behind.
+  Login test: all 13 checks pass, [sso-login-after-folder-removal.txt](sso-login-after-folder-removal.txt).
+
 ## Left for the user
 
-- Remove the old Bitnami folders `/var/lib/keycloak-ha/db-0` (dm) and `/var/lib/keycloak-ha/db-1` (ds-1)
-  when you are happy. This needs your approval.
-- The postgres-exporter stack comments still say "Bitnami". Changing them changes the stacks, so it waits for the
-  next exporter update (P3 item 28).
-- Split-brain risk is the same as before (2 nodes, no witness). A repmgr witness on ds-2 is a possible follow-up.
-- The backups in `/nfs/dockermaster/docker/keycloak-ha/backups/` are manual. There is no schedule yet.
+- Split-brain protection and scheduled backups: options and recommendations in
+  [2026-12-05-keycloak-db-options.md](../../2026-12-05-keycloak-db-options.md).
+- The postgres-exporter stack files still say "Bitnami" in comments. A change there changes the stack content.
+  That needs an apply, so it waits for the next exporter update (P3 item 28). The `stacks.tf` comments are fixed.

@@ -672,7 +672,7 @@ resource "portainer_stack" "thanos_rule" {
   })
 }
 
-# postgres_exporter for keycloak-db-0 (Bitnami repmgr primary on dockermaster).
+# postgres_exporter for keycloak-db-0 (repmgr node on dockermaster, homelab/postgres-repmgr).
 # DATA_SOURCE_NAME uses the postgres superuser bootstrap creds from Vault.
 resource "portainer_stack" "postgres_exporter_keycloak_db_0" {
   name            = "postgres-exporter-keycloak-db-0"
@@ -685,7 +685,7 @@ resource "portainer_stack" "postgres_exporter_keycloak_db_0" {
   })
 }
 
-# postgres_exporter for keycloak-db-1 (Bitnami repmgr standby on ds-1).
+# postgres_exporter for keycloak-db-1 (repmgr node on ds-1, homelab/postgres-repmgr).
 resource "portainer_stack" "postgres_exporter_keycloak_db_1" {
   name            = "postgres-exporter-keycloak-db-1"
   endpoint_id     = var.ds1_endpoint_id
