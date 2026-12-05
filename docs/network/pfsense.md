@@ -13,8 +13,8 @@ serves.
 | Short name | `pfsense` |
 | Role | Main router, firewall, DNS, DHCP, ACME, HAProxy edge |
 | Access | `ssh pfsense` (key-based, no password / username needed, port **3220**) |
-| Version | pfSense Plus **26.07-RELEASE** (kernel built 2026-08-07; patch applied 2026-09-10) |
-| Kernel | FreeBSD 16.0-CURRENT (`plus-RELENG_26_07-n256584`) |
+| Version | pfSense Plus **26.07.2-RELEASE** (upgraded 2026-11-26, kernel built 2026-11-19) |
+| Kernel | FreeBSD 16.0-CURRENT (`plus-RELENG_26_07_2-n256643`) |
 | Architecture | amd64 |
 | Web GUI | `https://pfsense.home.lcamaral.com` (HAProxy TLS on 443 → GUI over **plain HTTP** on `127.0.0.1:56880`). Break-glass (bypasses HAProxy): `http://192.168.4.1:56880` |
 | REST API | `https://pfsense.home.lcamaral.com/api/v2` — see `docs/network/pfsense-api.md` |
@@ -206,9 +206,10 @@ As of 2026-11-10 (`pkg info | grep pfSense-pkg-`): `Avahi` 2.2_10, `Cron` 0.3.8_
 `frr` 2.1.3_2, `haproxy` 0.65.7, `iperf` 3.0.6, `nmap` 1.4.4_12, `node_exporter`
 0.18.1_8, `sudo` 0.3.4.
 
-`RESTAPI` is third-party and pfSense upgrades can drop it silently. It was missing
-from 2026-09-12 to 2026-11-10. After any upgrade, check `pkg info -x RESTAPI`; the
-reinstall runbook is in `docs/network/pfsense-api.md`. Installing it also adds two
+`RESTAPI` is third-party and every pfSense upgrade removes it. It was missing
+from 2026-09-12 to 2026-11-10, and again from 2026-11-26 (26.07.2 upgrade). The pinned build is in
+`pfsense/restapi.yml`. Install it with `scripts/sync-pfsense-restapi.py --apply`. See "After a pfSense upgrade"
+below. Installing it also adds two
 hourly cron jobs (`manage.php refreshcache RESTAPIVersionReleasesCache` /
 `AvailablePackageCache`). `pfsense/cron-jobs.yml` intentionally leaves those
 package-managed jobs alone.
@@ -244,7 +245,7 @@ package-managed jobs alone.
 
 ## REST API
 
-pfSense runs `pfSense-pkg-RESTAPI-2.10_2` — 200+ endpoints for full CRUD on
+pfSense runs `pfSense-pkg-RESTAPI` at the version pinned in `pfsense/restapi.yml` — 200+ endpoints for full CRUD on
 firewall, routing, DNS, DHCP, HAProxy, ACME, certs, and system config.
 
 - **Base URL**: `https://pfsense.home.lcamaral.com/api/v2`
@@ -271,7 +272,23 @@ curl -sk -H "X-API-Key: $TOKEN" https://pfsense.home.lcamaral.com/api/v2/status/
 - **`Shellcmd`** package runs `service node_exporter onestart` at boot — this is
   how node_exporter gets started (it's not a standard pfSense service).
 
+## After a pfSense upgrade
+
+Do these in order. Each pin change is a PR, merged before any apply.
+
+1. Record the new version here (Identity table) and in `pfsense/restapi.yml` (`pfsense_version`).
+2. Pick the REST API build for that version from the pfrest releases page. Update `release`, `pkg_version`,
+   `asset` and `sha256` in `pfsense/restapi.yml`. Merge, then run `scripts/sync-pfsense-restapi.py --apply`
+   from `main`. It restores only the REST API settings and keys, and stops if anything else changed.
+3. Run every `scripts/sync-pfsense-*.py` in plan mode. All should print "No changes", apart from known drift.
+4. Check that UPnP, WireGuard (`tun_wg0`) and HAProxy run.
+
 ## Change log
+
+- **2026-11-26 to 2026-11-28** (from the config history, see `docs/network/evidence/2026-12-05-pfsense-config-scan/`):
+  - Upgrade to 26.07.2. It removed the RESTAPI package.
+  - GUI changes, all accepted into IaC on 2026-12-05: UPnP ACL, firewall limits, PHP memory limit,
+    `kern.ipc.nmbclusters`, the PS5 rule on HOME and a block rule on `opt6`.
 
 - **2026-11-10**:
   - Admin Access was briefly set to HTTPS (22:41), causing a 503 on 443, and

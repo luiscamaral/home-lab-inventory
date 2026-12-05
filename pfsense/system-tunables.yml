@@ -1,0 +1,13 @@
+# pfSense System > Advanced > System Tunables, plus the PHP memory limit (System > Advanced > Miscellaneous).
+# Applied by scripts/sync-pfsense-system-tunables.py. Only the items below are managed. Other tunables,
+# such as kern.ipc.maxsockbuf from the FRR package, are left alone.
+#
+# The user set both values in the GUI on 2026-11-28 and accepted them on 2026-12-05.
+# Evidence: docs/network/evidence/2026-12-05-pfsense-config-scan/ (revisions 2026-11-28 15:59 and 16:09 MST).
+
+php_memory_limit: 2048          # MB, for PHP in the GUI, the REST API and the sync scripts
+
+tunables:
+  - tunable: kern.ipc.nmbclusters
+    value: 1048576
+    descr: Increase mbuf clusters
