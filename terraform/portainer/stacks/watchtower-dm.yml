@@ -1,0 +1,60 @@
+name: watchtower
+
+# dockermaster copy of watchtower.yml (ds-1). Keep the two files in sync,
+# except for the networks and ports below.
+#
+# No docker-servers-net address here. The old macvlan IP 192.168.59.33 is
+# also held by ds-1's host shim (server-net-shim), so scrapes of .33 reached
+# ds-1's Portainer agent. The pool 192.168.59.2-.62 has no free address.
+# Instead, the HTTP API (token required) is published on dockermaster's LAN
+# address only. Prometheus scrapes 192.168.48.44:18080, like node-exporter
+# (:9100) and cadvisor (:8080) on this host.
+# Evidence: docs/operations/evidence/2026-12-05-watchtower-fork/README.md
+networks:
+  watchtower-internal:
+
+services:
+  watchtower:
+    # containrrr/watchtower is archived (last release 1.7.1, 2023-11-11).
+    # nickfedor/watchtower is the maintained fork: same env vars and labels,
+    # it negotiates the Docker API version itself. Pinned by tag and digest.
+    # Evidence: docs/operations/evidence/2026-12-05-watchtower-fork/README.md
+    image: nickfedor/watchtower:1.24.3@sha256:849df619799241d19611336404e47d6a1c38373b1da5210aaaa1c3abd70d4187
+    container_name: watchtower
+    hostname: watchtower
+    networks:
+      watchtower-internal:
+    ports:
+      - "192.168.48.44:18080:8080"
+    environment:
+      TZ: America/Denver
+      # Set in stacks.tf (dockermaster 04:00, ds-1 04:30).
+      WATCHTOWER_SCHEDULE: ${WATCHTOWER_SCHEDULE}
+      WATCHTOWER_LABEL_ENABLE: "true"
+      WATCHTOWER_CLEANUP: "true"
+      WATCHTOWER_ROLLING_RESTART: "true"
+      # update = POST /v1/update, metrics = GET /v1/metrics (Prometheus scrape).
+      # Replaces WATCHTOWER_HTTP_API_UPDATE and WATCHTOWER_HTTP_API_METRICS,
+      # which the fork marks as deprecated.
+      WATCHTOWER_HTTP_API_ENDPOINTS: "update,metrics"
+      # Without this, HTTP_API_UPDATE turns off the schedule. The log then says
+      # "Periodic runs are not enabled" and nothing updates. Seen on both hosts
+      # from at least 2026-10-04 until 2026-12-04.
+      WATCHTOWER_HTTP_API_PERIODIC_POLLS: "true"
+      WATCHTOWER_HTTP_API_TOKEN: ${WATCHTOWER_API_TOKEN}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    restart: unless-stopped
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+      com.docker.stack: "watchtower"
+      com.docker.service: "watchtower"
+      portainer.autodeploy: "false"
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 128M
