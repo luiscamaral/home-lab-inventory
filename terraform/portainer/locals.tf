@@ -2134,5 +2134,54 @@ locals {
                 The collector has not finished a run for 30 minutes, or node_exporter
                 on proxmox is down. Check: systemctl status homelab-smart-array-collect.timer
                 and journalctl -u homelab-smart-array-collect on the Proxmox host.
+
+      # 2026-12-05: Watchtower ran no update session on dm or ds-1 from at least
+      # 2026-10-04 until 2026-12-04 (HTTP_API_UPDATE turned off the schedule), and
+      # nothing alerted. watchtower_scans_total stayed at 0. Both hosts run one
+      # scheduled scan a day, so 36h without a scan means the schedule is broken.
+      # resets() == 0 keeps a fresh restart (counter back to 0) quiet for 36h.
+      # The offset term needs 36h of data, so a new instance stays quiet too.
+      # Evidence: docs/operations/evidence/2026-12-05-watchtower-fork/README.md
+      - name: watchtower
+        interval: 5m
+        rules:
+          - alert: WatchtowerNoScan
+            expr: |
+              increase(watchtower_scans_total{job="watchtower"}[36h]) == 0
+              and resets(watchtower_scans_total{job="watchtower"}[36h]) == 0
+              and watchtower_scans_total{job="watchtower"} offset 36h
+            for: 1h
+            labels:
+              severity: warning
+              category: updates
+            annotations:
+              summary: "{{ $$labels.instance }} ran no update scan in 36 hours"
+              description: |
+                Watchtower on {{ $$labels.instance }} has not finished a scan for 36 hours.
+                Opted-in containers no longer get image updates. Check the log for
+                "Scheduling first run" and "Session done": docker logs watchtower.
+          - alert: WatchtowerScannedNothing
+            expr: watchtower_containers_scanned{job="watchtower"} == 0 and watchtower_scans_total{job="watchtower"} > 0
+            for: 1h
+            labels:
+              severity: warning
+              category: updates
+            annotations:
+              summary: "{{ $$labels.instance }} scanned 0 containers in its last run"
+              description: |
+                Watchtower on {{ $$labels.instance }} ran a scan but found no container
+                with the label com.centurylinklabs.watchtower.enable=true. Check the labels
+                and the Docker socket mount.
+          - alert: WatchtowerScrapeDown
+            expr: up{job="watchtower"} == 0
+            for: 30m
+            labels:
+              severity: warning
+              category: updates
+            annotations:
+              summary: "Prometheus cannot scrape {{ $$labels.instance }}"
+              description: |
+                The /v1/metrics scrape failed for 30 minutes. The container may be down,
+                or the HTTP API token or endpoint list may be wrong.
   EOT
 }

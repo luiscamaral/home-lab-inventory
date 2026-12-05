@@ -1,0 +1,60 @@
+---
+# rules.yml is the prometheus_rules_yml block of terraform/portainer/locals.tf, with $$ turned into $.
+# Run: promtool test rules promtool-test.yml (Prometheus 3.11.2).
+rule_files: [rules.yml]
+evaluation_interval: 5m
+tests:
+  - interval: 5m
+    input_series:
+      - series: 'watchtower_scans_total{job="watchtower",instance="never"}'
+        values: '0x600'
+      - series: 'watchtower_scans_total{job="watchtower",instance="daily"}'
+        values: '0x287 1x288 2x50'
+      - series: 'watchtower_scans_total{job="watchtower",instance="restarted"}'
+        values: '3x300 0x300'
+    alert_rule_test:
+      - eval_time: 48h
+        alertname: WatchtowerNoScan
+        exp_alerts:
+          - exp_labels: {severity: warning, category: updates, job: watchtower, instance: never}
+            exp_annotations:
+              summary: "never ran no update scan in 36 hours"
+              description: |
+                Watchtower on never has not finished a scan for 36 hours.
+                Opted-in containers no longer get image updates. Check the log for
+                "Scheduling first run" and "Session done": docker logs watchtower.
+      - eval_time: 26h
+        alertname: WatchtowerNoScan
+        exp_alerts: []
+      - eval_time: 48h
+        alertname: WatchtowerScannedNothing
+        exp_alerts: []
+      - eval_time: 48h
+        alertname: WatchtowerScrapeDown
+        exp_alerts: []
+  - interval: 5m
+    input_series:
+      - series: 'watchtower_scans_total{job="watchtower",instance="empty"}'
+        values: '1x30'
+      - series: 'watchtower_containers_scanned{job="watchtower",instance="empty"}'
+        values: '0x30'
+      - series: 'up{job="watchtower",instance="empty"}'
+        values: '0x30'
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: WatchtowerScannedNothing
+        exp_alerts:
+          - exp_labels: {severity: warning, category: updates, job: watchtower, instance: empty}
+            exp_annotations:
+              summary: "empty scanned 0 containers in its last run"
+              description: |
+                Watchtower on empty ran a scan but found no container
+                with the label com.centurylinklabs.watchtower.enable=true. Check the labels
+                and the Docker socket mount.
+      - eval_time: 2h
+        alertname: WatchtowerScrapeDown
+        exp_alerts:
+          - exp_labels: {severity: warning, category: updates, job: watchtower, instance: empty}
+            exp_annotations:
+              summary: "Prometheus cannot scrape empty"
+              description: "The /v1/metrics scrape failed for 30 minutes. The container may be down,\nor the HTTP API token or endpoint list may be wrong.\n"
