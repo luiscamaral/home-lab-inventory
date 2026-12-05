@@ -1,0 +1,13 @@
+# SLZB-06P10 Zigbee coordinator settings (managed in git).
+# Applied with: scripts/sync-slzb-settings.py --apply
+#
+# 2026-12-04: the radio was flashed from a "Release + Dev" channel to ZeroStack 20261130.
+# The flash erased the radio NV and Zigbee2MQTT formed a new network.
+# Keep the update channel on release and keep automatic radio updates off.
+# Flash only with the runbook in homeassistant/README.md.
+host: 192.168.2.51
+ota:
+  fw_channel: release          # any | release | dev
+  zigbee_auto_update: false
+  check_hour: 3
+  check_interval_days: 5

@@ -1,0 +1,14 @@
+# Stale Zigbee2MQTT objects that must stay removed (managed in git).
+# Applied with: scripts/sync-homeassistant.py --only cleanup --apply
+# Each entry is idempotent: the script acts only if the object still exists.
+
+# Devices to remove from Zigbee2MQTT (force remove: the device is gone and cannot answer).
+z2m_remove_devices:
+  - ieee: "0x842e14fffe00c7b3"
+    name: BA-HO-WhiteBoard-removed
+    reason: Physically removed. Failed every availability ping since at least 2026-11-26.
+
+# Old Zigbee2MQTT bridge devices whose retained MQTT discovery topics must be cleared.
+stale_bridges:
+  - coordinator_ieee: "0x00124b00257aaeee"
+    reason: Left over from Z2M 2.8.0 and an older coordinator. Shows as zigbee2mqtt_bridge_*_2 entities.

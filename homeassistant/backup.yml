@@ -1,0 +1,10 @@
+# Home Assistant automatic backup settings (managed in git).
+# Applied with: scripts/sync-homeassistant.py --only backup --apply
+#
+# hassio.hass_nfs_bkp is the Supervisor NFS mount on the Synology NAS (snas.home.lcamaral.com).
+# Before 2026-12-04 the nightly backups went to the local disk only.
+# Backups are encrypted. The key is in Vault: secret/homelab/home-assistant/backup_encryption_key
+create_backup:
+  agent_ids:
+    - hassio.local
+    - hassio.hass_nfs_bkp

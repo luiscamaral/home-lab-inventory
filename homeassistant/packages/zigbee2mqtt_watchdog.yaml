@@ -1,0 +1,138 @@
+# Zigbee2MQTT watchdog (managed in git: homeassistant/packages/zigbee2mqtt_watchdog.yaml)
+# Applied with scripts/sync-homeassistant.py. Do not edit the live copy on HA.
+#
+# Health signal: the bridge is online AND at least half of the Zigbee2MQTT devices are available.
+#   * Mains devices are pinged every 10 min (active availability), so a dead radio drops the count fast.
+#   * The old check used 3 battery sensors that report only on change. It raised false alarms
+#     at night and when those sensors died.
+#   * The sensor is trigger-based and has no availability template. It is never "unavailable",
+#     so last_changed stays stable while it is off and the give-up tier is reached.
+#
+# Recovery (2026-12-04 outage review):
+#   * Off for 5 min: restart the Z2M add-on. Cooldown 10 min, so at most 2 restarts.
+#   * Off for 25 min: notify once and stop. A person must look.
+#   * Never reset the SLZB radio. Resetting it in a loop blocked the 2026-12-04 recovery.
+
+template:
+  - trigger:
+      - trigger: time_pattern
+        minutes: "/1"
+      - trigger: homeassistant
+        event: start
+      - trigger: state
+        entity_id: binary_sensor.zigbee2mqtt_bridge_connection_state
+    binary_sensor:
+      - name: "Zigbee2MQTT Healthy"
+        unique_id: zigbee2mqtt_healthy
+        device_class: connectivity
+        state: >
+          {% set ns = namespace(total=0, up=0) %}
+          {% for d in integration_entities('mqtt') | map('device_id') | unique | reject('none') %}
+            {% if 'zigbee2mqtt_0x' in (device_attr(d, 'identifiers') | string) %}
+              {% set ns.total = ns.total + 1 %}
+              {% if device_entities(d) | reject('is_state', 'unavailable') | list | count > 0 %}
+                {% set ns.up = ns.up + 1 %}
+              {% endif %}
+            {% endif %}
+          {% endfor %}
+          {{ is_state('binary_sensor.zigbee2mqtt_bridge_connection_state', 'on')
+             and ns.total > 0 and ns.up >= ns.total * 0.5 }}
+        attributes:
+          bridge_state: "{{ states('binary_sensor.zigbee2mqtt_bridge_connection_state') }}"
+          devices_available: >
+            {% set ns = namespace(up=0) %}
+            {% for d in integration_entities('mqtt') | map('device_id') | unique | reject('none') %}
+              {% if 'zigbee2mqtt_0x' in (device_attr(d, 'identifiers') | string)
+                    and device_entities(d) | reject('is_state', 'unavailable') | list | count > 0 %}
+                {% set ns.up = ns.up + 1 %}
+              {% endif %}
+            {% endfor %}
+            {{ ns.up }}
+          devices_total: >
+            {{ integration_entities('mqtt') | map('device_id') | unique | reject('none')
+               | map('device_attr', 'identifiers') | map('string')
+               | select('search', 'zigbee2mqtt_0x') | list | count }}
+
+automation:
+  - id: zigbee2mqtt_watchdog_restart
+    alias: "Zigbee2MQTT Watchdog Restart"
+    description: >
+      Managed in git (homeassistant/packages/zigbee2mqtt_watchdog.yaml).
+      Restarts the Z2M add-on when it is unhealthy for 5 min, at most every 10 min.
+      After 25 min it notifies once and stops. It never resets the SLZB radio.
+    mode: single
+    max_exceeded: silent
+    triggers:
+      - trigger: time_pattern
+        minutes: "/2"
+    conditions:
+      - condition: state
+        entity_id: binary_sensor.zigbee2mqtt_healthy
+        state: "off"
+        for: "00:05:00"
+      - condition: template
+        value_template: >
+          {% set lt = state_attr('automation.zigbee2mqtt_watchdog_restart', 'last_triggered') %}
+          {% set since = states.binary_sensor.zigbee2mqtt_healthy.last_changed %}
+          {% set age = (now() - since).total_seconds() / 60 %}
+          {% if age < 25 %}
+            {{ lt is none or (now() - lt).total_seconds() > 600 }}
+          {% else %}
+            {{ lt is none or lt < since + timedelta(minutes=25) }}
+          {% endif %}
+    actions:
+      - variables:
+          age_min: >
+            {{ ((now() - states.binary_sensor.zigbee2mqtt_healthy.last_changed).total_seconds() / 60) | int }}
+          tier: "{{ 'restart' if age_min | int < 25 else 'giveup' }}"
+          detail: >
+            bridge={{ state_attr('binary_sensor.zigbee2mqtt_healthy', 'bridge_state') }},
+            devices={{ state_attr('binary_sensor.zigbee2mqtt_healthy', 'devices_available') | trim }}/{{
+            state_attr('binary_sensor.zigbee2mqtt_healthy', 'devices_total') | trim }}
+      - action: logbook.log
+        data:
+          name: "Z2M Watchdog"
+          message: "{{ tier }} after {{ age_min }} min unhealthy ({{ detail | trim }})"
+      - action: persistent_notification.create
+        data:
+          notification_id: z2m_watchdog
+          title: "Zigbee2MQTT Watchdog"
+          message: >
+            Unhealthy for {{ age_min }} min ({{ detail | trim }}).
+            {{ 'Restarting the Zigbee2MQTT add-on.' if tier == 'restart'
+               else 'Gave up. Check the Zigbee2MQTT log and the SLZB-06P10. No more restarts.' }}
+      - action: notify.notify
+        data:
+          title: "{{ 'Z2M Watchdog' if tier == 'restart' else 'Z2M Watchdog: manual action needed' }}"
+          message: "Unhealthy {{ age_min }} min ({{ detail | trim }}). {{ 'Restarting add-on.' if tier == 'restart' else 'Gave up.' }}"
+      - if:
+          - condition: template
+            value_template: "{{ tier == 'restart' }}"
+        then:
+          - action: hassio.addon_restart
+            data:
+              addon: 45df7312_zigbee2mqtt
+            continue_on_error: true
+
+  - id: zigbee2mqtt_watchdog_recovered
+    alias: "Zigbee2MQTT Watchdog Recovered"
+    description: "Managed in git. Clears the watchdog notification when Z2M is healthy again."
+    mode: single
+    max_exceeded: silent
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.zigbee2mqtt_healthy
+        from: "off"
+        to: "on"
+        for: "00:01:00"
+    actions:
+      - variables:
+          outage_min: >
+            {{ ((trigger.to_state.last_changed - trigger.from_state.last_changed).total_seconds() / 60) | int }}
+      - action: notify.notify
+        data:
+          title: "Z2M Recovered"
+          message: "Zigbee2MQTT healthy again after {{ outage_min }} min."
+      - action: persistent_notification.dismiss
+        data:
+          notification_id: z2m_watchdog
