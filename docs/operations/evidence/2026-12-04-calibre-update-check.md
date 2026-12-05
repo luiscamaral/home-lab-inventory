@@ -15,7 +15,7 @@
 | Latest plugin versions | `https://code.calibre-ebook.com/plugins/plugins.json.bz2`, fetched inside the container with calibre's own HTTPS helper. The Mac curl failed TLS for that host. |
 | Blocked plugins | `calibre.customize.ui.BLACKLISTED_PLUGINS` |
 | Latest images | Docker Hub tags API for `linuxserver/calibre` and `linuxserver/calibre-web` |
-| Upstream releases | GitHub API: `kovidgoyal/calibre`, `janeczku/calibre-web`, `noDRM/DeDRM_tools` |
+| Upstream releases | GitHub API, latest release of the calibre, calibre-web and noDRM DeDRM_tools repos |
 | Watchtower | `docker inspect watchtower` env (secrets filtered out), `docker logs --tail 15 watchtower` |
 
 ## Direct observations

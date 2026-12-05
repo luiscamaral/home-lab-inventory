@@ -1,0 +1,5 @@
+# Known false positives. Format: <commit>:<file>:<rule>:<line>
+# 2026-12-05: the GitHub repo name kovidgoyal/calibre in an evidence table matched generic-api-key.
+# It is not a secret. The line was reworded in the next commit. PR #225 (6cf1b10) and its branch commit 74cdb6d.
+6cf1b10b2403e84216eabc07f61ea79e1143da52:docs/operations/evidence/2026-12-04-calibre-update-check.md:generic-api-key:18
+74cdb6d8cf4b62704622083a94ad7e5ec6bc7be1:docs/operations/evidence/2026-12-04-calibre-update-check.md:generic-api-key:18
