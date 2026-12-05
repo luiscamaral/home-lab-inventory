@@ -1,0 +1,11 @@
+Collected UTC: 2026-12-05T01:20:52Z
+Source: git origin/main, gh.
+# pfSense security settings. Applied by scripts/sync-pfsense-security.py.
+# Evidence: docs/operations/evidence/2026-11-22-net-check/18 to 21 (FreeSWITCH container compromise, 2026-11-27).
+
+# UPnP and NAT-PMP (miniupnpd package). It was on for lan, opt2 (HOME), opt3 (SRVAN) and opt5 (IoT),
+# so any device there could open ports on the firewall. Off: only the master "enable" flag is managed.
+upnp:
+  enable: false
+
+{"mergedAt":"2026-11-27T06:53:03Z","number":204,"state":"MERGED","title":"feat(security): block FreeSWITCH compromise indicators and turn off UPnP on pfSense"}
