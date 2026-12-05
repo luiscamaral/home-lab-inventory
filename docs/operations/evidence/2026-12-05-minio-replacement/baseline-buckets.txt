@@ -1,0 +1,107 @@
+# Pre-window baseline: per-bucket size and object count (mc du), and site replication status
+# Collected 2026-12-05T02:58:06Z by p0-minio. Read-only. Per site: docker exec <ctr> mc du l/<bucket>; mc admin replicate status l
+
+## m1 (minio-minio-1 on dockerserver-1)
+9.4MiB	16 objects	firmware
+24B	1 object	homelab
+1.5GiB	5706 objects	mbx-craftaudible
+563KiB	91 objects	obsidian
+0B	0 objects	testbucket2
+168KiB	2 objects	tfstate
+147GiB	6807 objects	thanos
+0B	0 objects	thanos-k8s-lab
+0B	0 objects	velero-k8s-lab
+
+●  localhost:9000
+   Uptime: 6 days
+   Version: 2025-09-07T16:13:09Z
+   Network: 1/1 OK
+   Drives: 1/1 OK
+   Pool: 1
+
+┌──────┬────────────────────────┬─────────────────────┬──────────────┐
+│ Pool │ Drives Usage           │ Erasure stripe size │ Erasure sets │
+│ 1st  │ 49.4% (total: 4.0 TiB) │ 1                   │ 1            │
+└──────┴────────────────────────┴─────────────────────┴──────────────┘
+
+743 GiB Used, 9 Buckets, 34,445 Objects, 63,281 Versions, 21,830 Delete Markers
+1 drive online, 0 drives offline, EC:0
+Bucket replication status:
+●  9/9 Buckets in sync
+
+Policy replication status:
+●  8/8 Policies in sync
+
+User replication status:
+●  4/4 Users in sync
+
+Group replication status:
+No Groups present
+
+ILM Expiry Rules replication status:
+No ILM Expiry Rules present
+
+Object replication status:
+Replication status since 6 days
+192.168.59.37:9000
+Replicated:    6,449 objects (9.5 GiB)
+Received:      482 objects (2.5 GiB)
+Queued:        ● 0 objects, (0 B) (avg: 0 objects, 0 B; max: 0 objects, 0 B)
+Workers:       0 (avg: 0; max 0)
+Transfer Rate: 0 B/s (avg: 757 kB/s; max 71 MB/s)
+Latency:       18ms (avg: 25ms; max 17.321s)
+Link:          ● online (total downtime: 0 milliseconds)
+Errors:        0 in last 1 minute; 0 in last 1hr; 0 since uptime
+
+## m2 (minio-2-minio-1 on dockerserver-2)
+5.9MiB	10 objects	firmware
+0B	0 objects	homelab
+1.5GiB	5706 objects	mbx-craftaudible
+563KiB	91 objects	obsidian
+0B	0 objects	testbucket2
+170KiB	1 object	tfstate
+98GiB	11184 objects	thanos
+0B	0 objects	thanos-k8s-lab
+0B	0 objects	velero-k8s-lab
+
+●  localhost:9000
+   Uptime: 6 days
+   Version: 2025-09-07T16:13:09Z
+   Network: 1/1 OK
+   Drives: 1/1 OK
+   Pool: 1
+
+┌──────┬────────────────────────┬─────────────────────┬──────────────┐
+│ Pool │ Drives Usage           │ Erasure stripe size │ Erasure sets │
+│ 1st  │ 49.4% (total: 4.0 TiB) │ 1                   │ 1            │
+└──────┴────────────────────────┴─────────────────────┴──────────────┘
+
+297 GiB Used, 9 Buckets, 17,125 Objects, 24,134 Versions, 134 Delete Markers
+1 drive online, 0 drives offline, EC:0
+Bucket replication status:
+●  9/9 Buckets in sync
+
+Policy replication status:
+●  8/8 Policies in sync
+
+User replication status:
+●  4/4 Users in sync
+
+Group replication status:
+No Groups present
+
+ILM Expiry Rules replication status:
+No ILM Expiry Rules present
+
+Object replication status:
+Replication status since 6 days
+192.168.59.17:9000
+Replicated:    483 objects (2.5 GiB)
+Received:      6,462 objects (9.6 GiB)
+Queued:        ● 0 objects, (0 B) (avg: 0 objects, 0 B; max: 0 objects, 0 B)
+Workers:       0 (avg: 0; max 1)
+Transfer Rate: 0 B/s (avg: 378 kB/s; max 16 MB/s)
+Latency:       39ms (avg: 32ms; max 2.295s)
+Link:          ● online (total downtime: 10 seconds)
+Errors:        0 in last 1 minute; 0 in last 1hr; 43 since uptime
+# end 2026-12-05T03:02:58Z

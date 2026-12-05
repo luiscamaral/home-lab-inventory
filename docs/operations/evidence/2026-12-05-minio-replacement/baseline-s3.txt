@@ -1,0 +1,24 @@
+# Pre-window baseline: signed S3 checks and service accounts
+# Collected 2026-12-05T03:03Z to 03:10Z by p0-minio from the Mac. Read-only.
+# Command: docs/operations/evidence/2026-12-05-minio-replacement/s3check.sh <object> (thanos service account from Vault; prints HTTP codes only)
+
+## Canary block 01KR8Z3NFT000EWVP1HJVSDEW4 (older than 150 days, present on both sites)
+2026-12-05T03:05:36Z https://s3.d.lcamaral.com try=1 HEAD-bucket=200 GET-01KR8Z3NFT000EWVP1HJVSDEW4/index=200
+2026-12-05T03:05:37Z https://s3.d.lcamaral.com try=2 HEAD-bucket=200 GET-01KR8Z3NFT000EWVP1HJVSDEW4/index=200
+2026-12-05T03:05:37Z https://s3.d.lcamaral.com try=3 HEAD-bucket=200 GET-01KR8Z3NFT000EWVP1HJVSDEW4/index=200
+2026-12-05T03:05:37Z http://192.168.59.17:9000 try=1 HEAD-bucket=200 GET-01KR8Z3NFT000EWVP1HJVSDEW4/index=200
+2026-12-05T03:05:37Z http://192.168.59.17:9000 try=2 HEAD-bucket=200 GET-01KR8Z3NFT000EWVP1HJVSDEW4/index=200
+2026-12-05T03:05:37Z http://192.168.59.17:9000 try=3 HEAD-bucket=200 GET-01KR8Z3NFT000EWVP1HJVSDEW4/index=200
+2026-12-05T03:05:37Z http://192.168.59.37:9000 try=1 HEAD-bucket=200 GET-01KR8Z3NFT000EWVP1HJVSDEW4/index=200
+2026-12-05T03:05:37Z http://192.168.59.37:9000 try=2 HEAD-bucket=200 GET-01KR8Z3NFT000EWVP1HJVSDEW4/index=200
+2026-12-05T03:05:37Z http://192.168.59.37:9000 try=3 HEAD-bucket=200 GET-01KR8Z3NFT000EWVP1HJVSDEW4/index=200
+
+## sha256 of canary objects (curl --aws-sigv4 ... | shasum -a 256)
+m1 and m2 meta.json 849b7fa474697ef35ffe14e1c3330fe83522713d87ce7f362059318b2f83b19f
+m1 and m2 index     35e8c79f29759f4662bf53081914427246a8f696e3153deb5d46f3a66bddfd22
+
+## scripts/sync-minio-service-accounts.py --check
+m1 thanos ok, login ok; m1 metrics ok, login ok; m2 thanos ok, login ok; m2 metrics ok, login ok
+
+## Note
+Block 01KQQ5MYFBNMGEXW1KER79EMZ7/meta.json: 200 on m2, 404 on m1. Sites differ (see thanos-compact finding).

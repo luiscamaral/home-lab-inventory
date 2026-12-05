@@ -1,0 +1,162 @@
+# terraform plan, branch feat/minio-silo-image, 2026-12-05T02:45:20Z
+# terraform plan -lock=false -state=<repo root>/terraform/portainer/terraform.tfstate -target=portainer_stack.minio -target=portainer_stack.minio_2
+
+Warning: Deprecated flag: -state
+
+Use the "path" attribute within the "local" backend to specify a file for
+state storage
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  ~ update in-place
+
+Terraform will perform the following actions:
+
+  # portainer_stack.minio will be updated in-place
+  ~ resource "portainer_stack" "minio" {
+        id                            = "58"
+        name                          = "minio"
+      ~ stack_file_content            = <<-EOT
+            name: minio
+
+            networks:
+              servers-net:
+                name: docker-servers-net
+                external: true
+
+            services:
+              minio:
+          -     image: minio/minio:latest
+          +     # PGSTY Silo: maintained fork of MinIO (upstream archived, no images).
+          +     # Same data format, MINIO_* settings, metrics and site replication.
+          +     # Pinned by digest; update by PR. Decision: docs/operations/2026-12-05-minio-replacement-decision.md
+          +     image: docker.io/pgsty/silo:RELEASE.2026-11-12T00-00-00Z@sha256:c20d112390b9a9ce8c11b8af95ad35bcaa62f4759663c09c936cd8d2b511f329
+                command: server /data --console-address ":9001"
+                hostname: minio-dev
+                networks:
+                  servers-net:
+                    ipv4_address: 192.168.59.17
+                environment:
+                  MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+                  MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+                  MINIO_SERVER_URL: https://s3.cf.lcamaral.com
+                  MINIO_BROWSER_REDIRECT_URL: https://minio.cf.lcamaral.com
+                  MINIO_IDENTITY_OPENID_CONFIG_URL: https://keycloak.d.lcamaral.com/realms/homelab/.well-known/openid-configuration
+                  MINIO_IDENTITY_OPENID_CLIENT_ID: minio
+                  MINIO_IDENTITY_OPENID_CLIENT_SECRET: ${MINIO_OIDC_CLIENT_SECRET}
+                  MINIO_IDENTITY_OPENID_DISPLAY_NAME: Login with Keycloak
+                  MINIO_IDENTITY_OPENID_CLAIM_NAME: policy
+                  MINIO_IDENTITY_OPENID_REDIRECT_URI_DYNAMIC: "on"
+                  MINIO_IDENTITY_OPENID_SCOPES: openid,email
+                volumes:
+                  - /nfs/dockermaster/docker/MinIO/minio-data:/data
+                healthcheck:
+                  test: ["CMD", "curl", "-sf", "http://localhost:9000/minio/health/ready"]
+                  interval: 10s
+                  timeout: 5s
+                  retries: 12
+                restart: always
+                labels:
+          -       com.centurylinklabs.watchtower.enable: "true"
+                  com.docker.stack: "minio"
+                  com.docker.service: "minio"
+                  portainer.autodeploy: "false"
+                deploy:
+                  resources:
+                    limits:
+                      cpus: '2'
+                      memory: 2G
+                    reservations:
+                      cpus: '0.5'
+                      memory: 512M
+        EOT
+        # (20 unchanged attributes hidden)
+
+        # (3 unchanged blocks hidden)
+    }
+
+  # portainer_stack.minio_2 will be updated in-place
+  ~ resource "portainer_stack" "minio_2" {
+        id                            = "60"
+        name                          = "minio-2"
+      ~ stack_file_content            = <<-EOT
+            name: minio-2
+
+            networks:
+              servers-net:
+                name: docker-servers-net
+                external: true
+
+            services:
+              minio:
+          -     image: minio/minio:latest
+          +     # PGSTY Silo: maintained fork of MinIO (upstream archived, no images).
+          +     # Same data format, MINIO_* settings, metrics and site replication.
+          +     # Pinned by digest; update by PR. Decision: docs/operations/2026-12-05-minio-replacement-decision.md
+          +     image: docker.io/pgsty/silo:RELEASE.2026-11-12T00-00-00Z@sha256:c20d112390b9a9ce8c11b8af95ad35bcaa62f4759663c09c936cd8d2b511f329
+                command: server /data --console-address ":9001"
+                hostname: minio-2
+                networks:
+                  servers-net:
+                    ipv4_address: 192.168.59.37
+                environment:
+                  MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+                  MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+                  MINIO_SERVER_URL: https://s3.cf.lcamaral.com
+                  MINIO_BROWSER_REDIRECT_URL: https://minio.cf.lcamaral.com
+                  MINIO_IDENTITY_OPENID_CONFIG_URL: https://keycloak.d.lcamaral.com/realms/homelab/.well-known/openid-configuration
+                  MINIO_IDENTITY_OPENID_CLIENT_ID: minio
+                  MINIO_IDENTITY_OPENID_CLIENT_SECRET: ${MINIO_OIDC_CLIENT_SECRET}
+                  MINIO_IDENTITY_OPENID_DISPLAY_NAME: Login with Keycloak
+                  MINIO_IDENTITY_OPENID_CLAIM_NAME: policy
+                  MINIO_IDENTITY_OPENID_REDIRECT_URI_DYNAMIC: "on"
+                  MINIO_IDENTITY_OPENID_SCOPES: openid,email
+                volumes:
+          -       - /var/lib/minio-data:/data
+          +       # Bind-mount from the NAS NFS share (same pattern as minio-1).
+          +       # Migrated 2026-05-27 from /var/lib/minio-data on the ds-2 local
+          +       # root disk after the data outgrew local capacity. minio-1's
+          +       # equivalent path on the share is `minio-data/` (singular —
+          +       # historical).
+          +       - /nfs/dockermaster/docker/MinIO/minio-2-data:/data
+                healthcheck:
+                  test: ["CMD", "curl", "-sf", "http://localhost:9000/minio/health/ready"]
+                  interval: 10s
+                  timeout: 5s
+                  retries: 12
+                restart: always
+                labels:
+          -       com.centurylinklabs.watchtower.enable: "true"
+                  com.docker.stack: "minio-2"
+                  com.docker.service: "minio"
+                  portainer.autodeploy: "false"
+                deploy:
+                  resources:
+                    limits:
+                      cpus: '2'
+                      memory: 2G
+                    reservations:
+                      cpus: '0.5'
+                      memory: 512M
+        EOT
+        # (20 unchanged attributes hidden)
+
+        # (3 unchanged blocks hidden)
+    }
+
+Plan: 0 to add, 2 to change, 0 to destroy.
+
+Warning: Resource targeting is in effect
+
+You are creating a plan with the -target option, which means that the result
+of this plan may not represent all of the changes requested by the current
+configuration.
+
+The -target option is not for routine use, and is provided only for
+exceptional situations such as recovering from errors or mistakes, or when
+Terraform specifically suggests to use it as part of an error message.
+
+─────────────────────────────────────────────────────────────────────────────
+
+Note: You didn't use the -out option to save this plan, so Terraform can't
+guarantee to take exactly these actions if you run "terraform apply" now.

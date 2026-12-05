@@ -1,6 +1,8 @@
 # Decision: replace the frozen MinIO image
 
-- Date: 2026-12-05. Author: agent `p0-minio`. Status: **proposed**. It needs a decision.
+- Date: 2026-12-05. Author: agent `p0-minio`.
+- Status: **accepted** 2026-12-05 by the coordinator (Silo, pinned by digest).
+  The maintenance window needs separate user approval.
 - Evidence: [evidence/2026-12-05-minio-replacement/README.md](evidence/2026-12-05-minio-replacement/README.md).
 - Source item: P0-2 in [the container audit](evidence/2026-12-05-container-version-audit/update-priority-list.md).
 
