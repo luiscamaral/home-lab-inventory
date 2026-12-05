@@ -92,3 +92,18 @@ The sidecars upload them again only if they are still on local disk.
 
 RustFS is the next choice. It has OIDC with Keycloak, site replication and an Apache-2.0 licence. It needs a full
 copy of about 1 TB, new metrics names, new dashboards and new IAM tooling.
+
+## Result and follow-ups
+
+The switch ran on 2026-12-05 between 03:26Z and 03:34Z. S3 was down for about one minute.
+Record: `evidence/2026-12-05-minio-replacement/window-log.md`.
+
+Open items. Each one needs the user's decision before anything runs:
+
+| Item | State | Note |
+| --- | --- | --- |
+| Delete the NAS snapshot `servers@GMT-07-2026.12.04-20.26.50` (`minio-pre-silo-20261205`) | **due 2026-12-19**, needs approval | Locked, read-only. It is the rollback point. The NAS frees no space from deletes in the share until it is gone |
+| Lifecycle rules for old versions (`thanos`, `mbx-craftaudible`) | PR #237, draft, not applied | Frees about 590 GiB on minio-1 (743 GiB used for 147 GiB of current data). Deletes old versions for good. The snapshot holds them until it is deleted |
+| thanos-compact loop on partial blocks on minio-2 | PR #242, draft runbook | Recommended: point the compactor and ruler at minio-1 |
+| The two sites hold different Thanos objects | analysis in `evidence/2026-12-05-minio-replacement/replication-and-oidc.md` | All writes since October are on both sites. The difference dates from May to September |
+| Legacy `dockermaster/docker/compose/minio/docker-compose.yml` still names `minio/minio:latest` | not deployed | Remove or update in a clean-up PR |

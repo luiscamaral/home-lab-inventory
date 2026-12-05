@@ -70,7 +70,7 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "bitnami/postgresql-repmgr"
       - dependency-name: "bitnamilegacy/postgresql-repmgr"
-      - dependency-name: "minio/minio"
+      - dependency-name: "pgsty/silo"
         update-types: ["version-update:semver-major"]
       - dependency-name: "registry"
         update-types: ["version-update:semver-major"]
