@@ -59,11 +59,9 @@ mappings:
   # consequently has NO reservation any more and will take a pool address.
   # Note: 192.168.0.23/32 is a member of the USER_Gabriel firewall alias, so the
   # controller silently inherited Gabriel's access rights along with the slot.
-  # descr is deliberately "" to match the router: PATCH on this scope returns 504
-  # (HOME holds 206 static maps, which exceeds the API gateway's 30s timeout), so
-  # the field cannot be set via the sync. Keeping it empty avoids permanent drift.
+  # descr copied from the router on 2026-12-05 (the user accepted the live value).
   - interface: opt2
     mac: "e4:7a:2c:17:1a:4e"
     ipaddr: 192.168.0.23
     hostname: dji-rc2-controller-1
-    descr: ""
+    descr: "DJI RC2 controller - slot reclaimed from firetv-daviandre 2026-08-17"

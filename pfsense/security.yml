@@ -34,3 +34,24 @@ blocklist:
     - {ip: 103.224.245.53, note: SIP user guessing, WEBWERKS IN}
     - {ip: 106.55.151.217, note: Monero pool in the miner config, TencentCloud CN}
     - {ip: 205.172.58.170, note: gulf.moneroocean.stream Monero pool, HOSTKEY US}
+
+# Firewall rules made in the GUI and accepted on 2026-12-05, matched by tracker ID.
+# The script checks type, interface, IP version, source, destination and the enabled state. It fixes those
+# fields in place and never moves or creates a rule. Evidence: docs/network/evidence/2026-12-05-pfsense-config-scan/.
+rules:
+  - tracker: 1671165745
+    note: HOME, pass from the PS5 hosts. Enabled in the GUI 2026-11-26 19:17.
+    type: pass
+    interface: opt2
+    ipprotocol: inet
+    source: {address: GROUP_BasementPS45}
+    destination: {any: ""}
+    enabled: true
+  - tracker: 1795747661
+    note: opt6 (ix0 parent, carrier_ix0_10g), block all. Added in the GUI 2026-11-26 19:47.
+    type: block
+    interface: opt6
+    ipprotocol: inet46
+    source: {any: ""}
+    destination: {any: ""}
+    enabled: true

@@ -5,6 +5,7 @@ Manages three things:
   * host alias with the block-list addresses (aliases/alias, matched by name)
   * two floating quick block rules (filter/rule, matched by fixed tracker IDs):
     destination in the alias, and source in the alias. They are placed first among the rules.
+  * GUI-made filter rules listed under `rules`, matched by tracker: fields fixed in place, never moved or created
   * the whole miniupnpd package config (installedpackages/miniupnpd/config/0): enable flags, interfaces,
     STUN, default deny and the ACL rows
 
@@ -37,10 +38,11 @@ INCLUDES = 'require_once("config.inc"); require_once("filter.inc"); require_once
 
 READ_PHP = INCLUDES + r"""
 $want = json_decode(base64_decode("%s"), true);
-$out = ["alias" => null, "rules" => [], "upnp" => config_get_path("installedpackages/miniupnpd/config/0", [])];
+$out = ["alias" => null, "rules" => [], "managed" => [], "upnp" => config_get_path("installedpackages/miniupnpd/config/0", [])];
 foreach (config_get_path("aliases/alias", []) as $a) { if ($a["name"] == $want["alias"]) { $out["alias"] = $a; } }
 foreach (config_get_path("filter/rule", []) as $i => $r) {
     if (in_array((string) ($r["tracker"] ?? ""), $want["trackers"], true)) { $r["_index"] = $i; $out["rules"][] = $r; }
+    if (in_array((string) ($r["tracker"] ?? ""), $want["managed"], true)) { $out["managed"][(string) $r["tracker"]] = $r; }
 }
 echo json_encode($out), PHP_EOL;
 """
@@ -67,7 +69,14 @@ foreach ($w["rules"] as $spec) {
               "source" => $spec["source"], "destination" => $spec["destination"], "descr" => $spec["descr"],
               "created" => ["time" => $now, "username" => $who], "updated" => ["time" => $now, "username" => $who]];
 }
-config_set_path("filter/rule", array_merge($new, $rules));
+$rules = array_merge($new, $rules);
+foreach ($rules as $i => $r) {
+    $m = $w["managed"][(string) ($r["tracker"] ?? "")] ?? null;
+    if (!$m) { continue; }
+    foreach (["type", "interface", "ipprotocol", "source", "destination"] as $k) { $rules[$i][$k] = $m[$k]; }
+    if ($m["enabled"]) { unset($rules[$i]["disabled"]); } else { $rules[$i]["disabled"] = ""; }
+}
+config_set_path("filter/rule", $rules);
 $u = config_get_path("installedpackages/miniupnpd/config/0", []);
 foreach ($w["upnp"]["fields"] as $k => $v) { $u[$k] = $v; }
 $u["row"] = array_map(fn($l) => ["permuser" => $l], $w["upnp"]["acl"]);
@@ -113,6 +122,9 @@ def desired():
              "descr": f"Block traffic from {alias}"},
         ],
         "upnp": upnp_desired(data["upnp"]),
+        "managed": {str(r["tracker"]): {"type": r["type"], "interface": r["interface"], "ipprotocol": r["ipprotocol"],
+                                        "source": r["source"], "destination": r["destination"],
+                                        "enabled": bool(r["enabled"])} for r in data.get("rules", [])},
     }
 
 
@@ -133,7 +145,8 @@ def upnp_live(u):
 
 
 def live(want):
-    return json.loads(php(READ_PHP % b64({"alias": want["alias"]["name"], "trackers": want["trackers"]})))
+    return json.loads(php(READ_PHP % b64({"alias": want["alias"]["name"], "trackers": want["trackers"],
+                                          "managed": list(want["managed"])})))
 
 
 def differences(cur, want):
@@ -154,6 +167,16 @@ def differences(cur, want):
             diffs.append(f"floating rule {spec['tracker']}: {'update' if r else 'add'} ({spec['descr']})")
     if sorted(r["_index"] for r in cur["rules"]) != list(range(len(cur["rules"]))) and cur["rules"]:
         diffs.append("floating rules: move to the top of the rule list")
+    have = cur["managed"] or {}
+    for tracker, m in want["managed"].items():
+        r = have.get(tracker)
+        if not r:
+            raise RuntimeError(f"Managed rule {tracker} is missing live. The script does not create rules. No changes made.")
+        bad = [k for k in ("type", "interface", "ipprotocol", "source", "destination") if r.get(k) != m[k]]
+        if ("disabled" in r) == m["enabled"]:
+            bad.append("enabled")
+        if bad:
+            diffs.append(f"rule {tracker}: fix {', '.join(bad)}")
     u = cur["upnp"] or {}
     for k, v in want["upnp"]["fields"].items():
         if str(u.get(k, "")) != v:
