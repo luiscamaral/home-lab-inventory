@@ -504,8 +504,9 @@ resource "portainer_stack" "prometheus" {
   stack_file_content = templatefile("${path.module}/stacks/prometheus.yml.tftpl", {
     prometheus_config = local.prometheus_scrape_config_a
     objstore_config = templatefile("${path.module}/stacks/objstore-ds1.yml.tftpl", {
-      access_key = data.vault_kv_secret_v2.thanos.data["access_key"]
-      secret_key = data.vault_kv_secret_v2.thanos.data["secret_key"]
+      access_key         = data.vault_kv_secret_v2.thanos.data["access_key"]
+      secret_key         = data.vault_kv_secret_v2.thanos.data["secret_key"]
+      max_conns_per_host = 0
     })
     # Phase 3d — Home Assistant scrape token (DECISIONS.md Q8).
     ha_token = data.vault_kv_secret_v2.ha_metrics_token.data["token"]
@@ -551,6 +552,9 @@ resource "portainer_stack" "thanos_store" {
     objstore_config = templatefile("${path.module}/stacks/objstore-ds1.yml.tftpl", {
       access_key = data.vault_kv_secret_v2.thanos.data["access_key"]
       secret_key = data.vault_kv_secret_v2.thanos.data["secret_key"]
+      # Long-range queries open thousands of range reads at once. Silo answers
+      # 429 above 608 in flight, so the store keeps at most 256 open.
+      max_conns_per_host = 256
     })
   })
 }
