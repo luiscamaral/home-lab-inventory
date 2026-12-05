@@ -1,0 +1,11 @@
+# thanos bucket: m1 vs m2 key comparison (current versions only)
+# Collected 2026-12-05T03:55Z by p0-minio. Read-only. Source: mc ls -r --json l/thanos inside each Silo container.
+objects: m1=6816 m2=11187 both=5345 only_m1=1471 only_m2=5842 both_but_size_differs=0
+blocks: m1=2266 m2=4329 only_m1=239 only_m2=2302
+only_m1: 99.4 GiB, last-modified by month [('2026-05', 14), ('2026-07', 153), ('2026-08', 693), ('2026-09', 611)]
+only_m2: 50.2 GiB, last-modified by month [('2026-05', 1480), ('2026-06', 1185), ('2026-07', 1797), ('2026-08', 1380)]
+m2 blocks with meta.json but no index: 559
+m1 blocks with meta.json but no index: 11
+blocks with deletion-mark.json: m1 113 m2 0
+objects on both sites, by month (m1 date): [('2026-05', 4), ('2026-08', 266), ('2026-09', 1642), ('2026-10', 1113), ('2026-11', 1867), ('2026-12', 453)]
+newest only_m1: 2026-09 newest only_m2: 2026-08

@@ -10,6 +10,18 @@ the clients that use it fail on that site:
 - Thanos gets `The Access Key Id you provided does not exist in our records`. The `s3.d.lcamaral.com` proxy
   balances requests across both sites. About half of the requests reach the site that lacks the account.
 
+## Server software
+
+Since 2026-12-05 both sites run PGSTY Silo, a maintained fork of MinIO (`docker.io/pgsty/silo`, pinned by digest in
+`terraform/portainer/stacks/minio.yml` and `minio-2.yml`). Upstream `minio/minio` is archived and ships no images.
+Silo keeps the data format, the `MINIO_*` settings, the `/minio/*` paths and the `minio_*` metrics.
+This script works unchanged.
+
+- The image has `mcli`, with `mc` as an alias.
+- Both sites must run the same Silo build. Upgrade them in one window, never one site at a time.
+- Decision: `docs/operations/2026-12-05-minio-replacement-decision.md`.
+- Runbook: `docs/operations/2026-12-05-minio-silo-runbook.md`.
+
 ## Files
 
 | File | Content |
