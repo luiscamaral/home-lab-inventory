@@ -1,7 +1,11 @@
 name: keycloak-db-1
 
-# PostgreSQL HA cluster node 1 (standby) on dockerserver-1
-# Will sync from keycloak-db-0 via pg_basebackup then stream WAL
+# PostgreSQL HA cluster, node 1 on dockerserver-1. Partner: keycloak-db-0 on dockermaster.
+# Image: homelab/postgres-repmgr (official postgres:17 bookworm + PGDG repmgr), built from
+# dockermaster/docker/postgres-repmgr/. It replaced bitnamilegacy/postgresql-repmgr:17.6.0
+# (frozen since 2025-08-27) on 2026-12-05. Start-up logic and runbook: that folder's README.md.
+# repmgrd promotes the standby about 30-40 s after the primary is gone. Keycloak finds the
+# primary through its multi-host JDBC URL (targetServerType=primary).
 
 networks:
   servers-net:
@@ -10,41 +14,43 @@ networks:
 
 services:
   postgresql:
-    image: bitnamilegacy/postgresql-repmgr:17.6.0
+    image: zot.d.lcamaral.com/homelab/postgres-repmgr:17.12-repmgr5.5.1-r1
     container_name: keycloak-db-1
     hostname: keycloak-db-1
     networks:
       servers-net:
         ipv4_address: 192.168.59.54
     volumes:
-      - /var/lib/keycloak-ha/db-1:/bitnami/postgresql
+      # PGDATA on LOCAL disk, not NFS (see keycloak-db-0.yml for the 2026-06-14 NFS incident).
+      # New folder for the new image. The Bitnami data stays in /var/lib/keycloak-ha/db-1 for
+      # rollback until the user approves its removal. An empty folder makes the node clone itself
+      # from the current primary. Docker creates the folder as root; the entrypoint fixes the owner.
+      - /var/lib/keycloak-ha/db-1-pg17:/var/lib/postgresql/data
     environment:
-      POSTGRESQL_POSTGRES_PASSWORD: ${POSTGRES_ROOT_PASSWORD}
-      POSTGRESQL_USERNAME: keycloak
-      POSTGRESQL_PASSWORD: ${DB_PASSWORD}
-      POSTGRESQL_DATABASE: keycloak
+      POSTGRES_PASSWORD: ${POSTGRES_ROOT_PASSWORD}
       REPMGR_PASSWORD: ${REPMGR_PASSWORD}
-      REPMGR_PRIMARY_HOST: 192.168.59.44
-      REPMGR_PRIMARY_PORT: 5432
-      REPMGR_PARTNER_NODES: 192.168.59.44,192.168.59.54
+      # Node id and name must match the existing cluster record (1000 = db-0, 1001 = db-1).
+      REPMGR_NODE_ID: "1001"
       REPMGR_NODE_NAME: keycloak-db-1
-      REPMGR_NODE_NETWORK_NAME: 192.168.59.54
-      REPMGR_PORT_NUMBER: 5432
-      REPMGR_USERNAME: repmgr
-      REPMGR_DATABASE: repmgr
-      POSTGRESQL_PORT_NUMBER: 5432
-      # Same pg_ctl timeout extension as db-0 — used when this node is
-      # rebuilt as standby after a long gap (see keycloak-db-0.yml).
-      POSTGRESQL_PGCTLTIMEOUT: "600"
-      # See keycloak-db-0.yml — wal_sender_timeout=0 needs to survive a
-      # role swap, so set it on this node too.
-      POSTGRESQL_EXTRA_FLAGS: "-c wal_sender_timeout=0"
+      REPMGR_NODE_HOST: 192.168.59.54
+      REPMGR_PARTNER_NODES: 192.168.59.44,192.168.59.54
+      # Fail closed: with an empty PGDATA and no primary in reach, the node exits instead of
+      # starting an empty primary (split-brain guard). COLD DR (both nodes empty): set
+      # REPMGR_BOOTSTRAP_PRIMARY=true on ONE node for one start, restore the pg_dump into it,
+      # then unset it. See the README.
+      REPMGR_BOOTSTRAP_PRIMARY: "false"
+      BOOTSTRAP_DB: keycloak
+      BOOTSTRAP_USER: keycloak
+      BOOTSTRAP_PASSWORD: ${DB_PASSWORD}
+      # true only while rolling back to the Bitnami image (README, rollback).
+      REPMGR_CONNINFO_PASSWORD: "false"
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "postgres"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
       interval: 10s
       timeout: 5s
       retries: 10
       start_period: 120s
+    stop_grace_period: 60s
     restart: unless-stopped
     labels:
       com.centurylinklabs.watchtower.enable: "false"
