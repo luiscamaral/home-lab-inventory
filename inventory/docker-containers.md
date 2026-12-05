@@ -282,6 +282,9 @@
     `https://192.168.59.7:8181`. Plain `http://…:8080` fails with "requires a secure connection".
   - Volumes: `/nfs/calibre/Library`, `/nfs/calibre/config`, `/nfs/calibre/upload`, `/nfs/calibre/plugins`
   - Purpose: E-book library management (single — SQLite store)
+  - SLCO library loans: Get books has "Libby - Salt Lake County Library".
+    Source: `dockerserver-1/calibre/plugins/libby-slco-store/`. ACSM Input and DeDRM turn loans into DRM-free EPUB.
+    Auto-add folder: `/upload/libby-inbox`.
 
 - **calibre-web** — `lscr.io/linuxserver/calibre-web:latest`
   - Network: `docker-servers-net` (192.168.59.6)
