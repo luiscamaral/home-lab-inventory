@@ -890,6 +890,7 @@ resource "portainer_stack" "watchtower_dm" {
 # ──────────────────────────────────────────────
 # MinIO S3 Storage → dockerserver-1
 # Object storage — root credentials from Vault
+# Image: PGSTY Silo (MinIO fork). Both sites must run the same build.
 # ──────────────────────────────────────────────
 resource "portainer_stack" "minio" {
   name            = "minio"
@@ -918,7 +919,7 @@ resource "portainer_stack" "minio" {
 # ──────────────────────────────────────────────
 # MinIO S3 Replica → dockerserver-2
 # Site replication peer for minio on ds-1
-# Data on local disk (/var/lib/minio-data) for storage-level HA
+# Data on the NAS NFS share (MinIO/minio-2-data) since 2026-05-27
 # ──────────────────────────────────────────────
 resource "portainer_stack" "minio_2" {
   name            = "minio-2"

@@ -1,0 +1,57 @@
+# Pre-window baseline: Prometheus targets, alerts, Thanos store and compact
+# Collected 2026-12-05T03:03:15Z by p0-minio from dockermaster (curl to LAN addresses). Read-only.
+
+## Prometheus 192.168.59.19:9090: job=minio and thanos* targets
+minio minio-2 up
+minio minio-1 up
+thanos thanos-sidecar-1 up
+thanos thanos-sidecar-2 up
+thanos thanos-store-gw up
+thanos thanos-query up
+thanos thanos-compact up
+thanos thanos-rule up
+
+## Prometheus 192.168.4.237:9090: job=minio and thanos* targets
+minio minio-1 up
+minio minio-2 up
+thanos thanos-query up
+thanos thanos-sidecar-1 up
+thanos thanos-sidecar-2 up
+thanos thanos-store-gw up
+
+## All firing/pending alerts (Prometheus 59.19)
+firing RProxyEndpointDown https://rustdesk-relay.home.lcamaral.com 2026-12-05T02:57:31.179579175Z
+firing RProxyEndpointDown https://rustdesk.home.lcamaral.com 2026-12-05T02:57:31.179579175Z
+pending RProxyEndpointSlow https://keycloak.d.lcamaral.com 2026-12-05T03:02:31.179579175Z
+firing Ix0OpticDegrading pfsense 2026-12-04T17:33:09Z
+firing Ix0OpticFaultStorm pfsense 2026-12-05T02:57:09.429429809Z
+firing Ix0AutoBounceFailed pfsense 2026-12-05T02:57:09.429429809Z
+firing Ix0WatchdogDisarmed pfsense 2026-12-05T02:57:09.429429809Z
+pending WatchtowerScrapeDown watchtower-dm 2026-12-05T03:01:26.346708256Z
+firing ZotServerErrors  2026-12-05T02:57:08.825052451Z
+firing Switch24aTenGigPortFlapped switch24a 2026-12-05T02:57:17.871207142Z
+firing Switch24aTenGigInputErrors switch24a 2026-12-02T23:47:17Z
+firing Switch24aTenGigInputErrors switch24a 2026-12-04T13:31:17Z
+firing SmartArrayCapacitorFailed proxmox 2026-11-28T23:06:50Z
+firing SmartArrayWriteCacheWithoutCapacitor proxmox 2026-11-28T23:06:50Z
+
+## Thanos query 59.26: stores
+rule 192.168.59.52:10901 lastError= None minTime= 1796256398934 maxTime= 9223372036854775807
+sidecar 192.168.4.239:10901 lastError= None minTime= 1795831200000 maxTime= 9223372036854775807
+sidecar 192.168.59.20:10901 lastError= None minTime= 1795831200000 maxTime= 9223372036854775807
+store 192.168.59.21:10901 lastError= None minTime= 1777780800000 maxTime= 1796428800000
+
+## Thanos store 59.21: loaded blocks metric
+thanos_blocks_meta_synced{state="loaded"} 2030
+thanos_bucket_store_blocks_loaded 2030
+thanos_objstore_bucket_operation_failures_total{bucket="thanos",operation="attributes"} 0
+thanos_objstore_bucket_operation_failures_total{bucket="thanos",operation="delete"} 0
+thanos_objstore_bucket_operation_failures_total{bucket="thanos",operation="exists"} 91
+thanos_objstore_bucket_operation_failures_total{bucket="thanos",operation="get"} 0
+thanos_objstore_bucket_operation_failures_total{bucket="thanos",operation="get_range"} 65
+thanos_objstore_bucket_operation_failures_total{bucket="thanos",operation="iter"} 86
+thanos_objstore_bucket_operation_failures_total{bucket="thanos",operation="upload"} 0
+
+## thanos-compact (ds-2)
+restarts=17628 started=2026-12-05T03:02:58.890847953Z status=running health=healthy
+# end 2026-12-05T03:03:19Z

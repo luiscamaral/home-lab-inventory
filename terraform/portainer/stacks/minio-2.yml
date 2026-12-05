@@ -7,7 +7,10 @@ networks:
 
 services:
   minio:
-    image: minio/minio:latest
+    # PGSTY Silo: maintained fork of MinIO (upstream archived, no images).
+    # Same data format, MINIO_* settings, metrics and site replication.
+    # Pinned by digest; update by PR. Decision: docs/operations/2026-12-05-minio-replacement-decision.md
+    image: docker.io/pgsty/silo:RELEASE.2026-11-12T00-00-00Z@sha256:c20d112390b9a9ce8c11b8af95ad35bcaa62f4759663c09c936cd8d2b511f329
     command: server /data --console-address ":9001"
     hostname: minio-2
     networks:
@@ -39,7 +42,6 @@ services:
       retries: 12
     restart: always
     labels:
-      com.centurylinklabs.watchtower.enable: "true"
       com.docker.stack: "minio-2"
       com.docker.service: "minio"
       portainer.autodeploy: "false"
