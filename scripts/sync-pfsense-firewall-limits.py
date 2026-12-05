@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Sync pfSense firewall limits from pfsense/firewall-limits.yml.
 
-Read:  PHP on pfSense prints the managed keys of <system>.
+Read:  PHP on pfSense prints the managed keys (system/* and filter/bypassstaticroutes).
 Write: PHP on pfSense, with the same calls as System > Advanced > Firewall & NAT
        (saveSystemAdvancedFirewall): config_set_path, write_config, filter_configure.
        It writes once and reads the result back. It never retries a write.
@@ -25,8 +25,11 @@ import yaml
 SOURCE = Path(__file__).resolve().parents[1] / "pfsense/firewall-limits.yml"
 ADMIN_SSH = ["ssh", "-o", "HostName=192.168.32.33", "-o", "HostKeyAlias=[192.168.4.1]:3220",
              "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "pfsense"]
-KEYS = ("maximumstates",)
-WRITE_FUNCTIONS = ("config_get_path", "config_set_path", "is_numericint", "write_config", "filter_configure")
+INT_KEYS = ("maximumstates", "maximumtableentries", "maximumfrags")
+BOOL_KEYS = ("bypassstaticroutes",)  # pfSense checkbox: "yes" or ""
+KEYS = INT_KEYS + BOOL_KEYS
+PATHS = {k: f"system/{k}" for k in INT_KEYS} | {"bypassstaticroutes": "filter/bypassstaticroutes"}
+WRITE_FUNCTIONS = ("config_get_path", "config_set_path", "config_del_path", "is_numericint", "write_config", "filter_configure")
 
 PREFLIGHT_PHP = r"""
 require_once("config.inc");
@@ -37,7 +40,7 @@ foreach (%s as $f) { if (!function_exists($f)) { echo $f, PHP_EOL; } }
 READ_PHP = r"""
 require_once("config.inc");
 $out = [];
-foreach (%s as $k) { $out[$k] = (string) config_get_path("system/$k", ""); }
+foreach (json_decode('%s', true) as $k => $p) { $out[$k] = (string) config_get_path($p, ""); }
 echo json_encode($out), PHP_EOL;
 """
 WRITE_PHP = r"""
@@ -45,9 +48,12 @@ require_once("config.inc");
 require_once("filter.inc");
 require_once("util.inc");
 $want = json_decode('%s', true);
+$ints = json_decode('%s', true);
+$paths = json_decode('%s', true);
 foreach ($want as $k => $v) {
-    if (!is_numericint($v)) { fwrite(STDERR, "not an integer: $k\n"); exit(2); }
-    config_set_path("system/$k", $v);
+    if (in_array($k, $ints, true) && !is_numericint($v)) { fwrite(STDERR, "not an integer: $k\n"); exit(2); }
+    if (!in_array($k, $ints, true) && !in_array($v, ["yes", ""], true)) { fwrite(STDERR, "not a checkbox: $k\n"); exit(2); }
+    if ($v === "") { config_del_path($paths[$k]); } else { config_set_path($paths[$k], $v); }
 }
 write_config("firewall limits set by scripts/sync-pfsense-firewall-limits.py");
 $rv = filter_configure();
@@ -66,11 +72,13 @@ def php(code, timeout=60):
 
 def desired():
     data = yaml.safe_load(SOURCE.read_text())
-    return {k: str(data[k]) for k in KEYS}
+    want = {k: str(data[k]) for k in INT_KEYS}
+    want.update({k: "yes" if data[k] else "" for k in BOOL_KEYS})
+    return want
 
 
 def live():
-    return json.loads(php(READ_PHP % f"json_decode('{json.dumps(KEYS)}', true)"))
+    return json.loads(php(READ_PHP % json.dumps(PATHS)))
 
 
 def states_hard_limit():
@@ -91,13 +99,13 @@ def main():
         changes = {k: (current.get(k), v) for k, v in want.items() if current.get(k) != v}
         print(f"pf states hard limit now: {states_hard_limit()}")
         for key, (old, new) in changes.items():
-            print(f"system/{key}: {old!r} -> {new!r}")
+            print(f"{PATHS[key]}: {old!r} -> {new!r}")
         if not changes:
             print("No changes.")
             return
         if not args.apply:
             return
-        print(php(WRITE_PHP % json.dumps(want), timeout=180))
+        print(php(WRITE_PHP % (json.dumps(want), json.dumps(INT_KEYS), json.dumps(PATHS)), timeout=180))
         left = {k: v for k, v in want.items() if live().get(k) != v}
         if left:
             raise RuntimeError(f"Readback differs after the write: {left}. Do not retry; inspect the live config.")

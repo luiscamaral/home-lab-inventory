@@ -1,0 +1,17 @@
+# pfSense REST API package (pfrest, pfSense-pkg-RESTAPI). Applied by scripts/sync-pfsense-restapi.py.
+#
+# The package is not in Netgate's repo, so every pfSense upgrade removes it. After each upgrade:
+#   1. Pick the build for the new pfSense version from https://github.com/pfrest/pfSense-pkg-RESTAPI/releases
+#   2. Update the pin below (version, asset, sha256) in a PR, merge it, then run the script with --apply from main.
+#
+# The install restores only the REST API settings and keys, from the package's own backup file.
+# The script stops if anything else in config.xml changed.
+# Upstream says the project will end and points to the official pfSense API (pfrest announcement #962).
+
+pfsense_version: 26.07.2-RELEASE
+release: v2.11.1
+pkg_version: "2.11_1"
+asset: pfSense-26.07.2-pkg-RESTAPI.pkg
+sha256: cea1617f4ada7f142c20ea4da9c7fe6b214c9b37dc43d485d677b4d8f8df3040
+settings_backup: /usr/local/share/pfSense-pkg-RESTAPI/backup.json
+api_url: https://pfsense.home.lcamaral.com/api/v2

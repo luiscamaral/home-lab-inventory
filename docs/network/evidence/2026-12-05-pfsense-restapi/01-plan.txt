@@ -1,0 +1,16 @@
+Collected UTC: 2026-12-05T03:33:10Z
+Source: plans from branch feat/pfsense-restapi-limits-tunables (read-only).
+
+== sync-pfsense-restapi
+pfSense 26.07.2-RELEASE; package installed: no (pin 2.11_1)
+settings registered: False, backup file: True, match: False
+API: FAILED: HTTP Error 404: Not Found
+plan: install pfSense-26.07.2-pkg-RESTAPI.pkg (v2.11.1), restore settings from /usr/local/share/pfSense-pkg-RESTAPI/backup.json
+
+== sync-pfsense-firewall-limits
+pf states hard limit now: 2097152
+No changes.
+
+== sync-pfsense-system-tunables
+No changes.
+Verified: 1 tunable(s) live, php_memory_limit 2048.
