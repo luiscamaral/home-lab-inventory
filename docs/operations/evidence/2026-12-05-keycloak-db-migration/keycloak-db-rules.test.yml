@@ -1,0 +1,63 @@
+# yamllint disable rule:line-length
+# promtool unit test for the keycloak-db alert group. Run with the rendered rules file as rules.yml:
+#   promtool test rules keycloak-db-rules.test.yml
+rule_files: [rules.yml]
+evaluation_interval: 30s
+tests:
+  - interval: 30s
+    input_series:
+      - series: 'pg_up{job="postgres",instance="keycloak-db-0"}'
+        values: '1x20'
+      - series: 'pg_up{job="postgres",instance="keycloak-db-1"}'
+        values: '1x20'
+      - series: 'up{job="postgres",instance="keycloak-db-0"}'
+        values: '1x20'
+      - series: 'up{job="postgres",instance="keycloak-db-1"}'
+        values: '1x20'
+      - series: 'pg_replication_is_replica{job="postgres",instance="keycloak-db-0"}'
+        values: '0x20'
+      - series: 'pg_replication_is_replica{job="postgres",instance="keycloak-db-1"}'
+        values: '0x20'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: KeycloakDBPrimaryCountWrong
+        exp_alerts:
+          - exp_labels: {severity: critical, category: keycloak-db}
+            exp_annotations:
+              summary: "Keycloak DB has 2 primaries (expected 1)"
+              description: "0 primaries: Keycloak cannot write and SSO logins fail.\n2 primaries: split brain, the nodes accept different writes.\nRun `repmgr cluster show` in a node (README runbook) before\nany change.\n"
+      - eval_time: 6m
+        alertname: KeycloakDBStandbyNotStreaming
+        exp_alerts:
+          - exp_labels: {severity: warning, category: keycloak-db}
+            exp_annotations:
+              summary: "Keycloak DB primary has no streaming standby"
+              description: "pg_stat_replication on the primary is empty for 5m. A failure\nof the primary now would stop SSO. Check the standby node.\n"
+  - interval: 30s
+    input_series:
+      - series: 'pg_up{job="postgres",instance="keycloak-db-0"}'
+        values: '0x20'
+      - series: 'up{job="postgres",instance="keycloak-db-0"}'
+        values: '1x20'
+      - series: 'pg_up{job="postgres",instance="keycloak-db-1"}'
+        values: '1x20'
+      - series: 'pg_replication_is_replica{job="postgres",instance="keycloak-db-0"}'
+        values: '0x20'
+      - series: 'pg_replication_is_replica{job="postgres",instance="keycloak-db-1"}'
+        values: '0x20'
+      - series: 'pg_stat_replication_pg_wal_lsn_diff{job="postgres",instance="keycloak-db-1",application_name="keycloak-db-0"}'
+        values: '0x20'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: KeycloakDBPrimaryCountWrong
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: KeycloakDBNodeDown
+        exp_alerts:
+          - exp_labels: {severity: warning, category: keycloak-db, job: postgres, instance: keycloak-db-0}
+            exp_annotations:
+              summary: "keycloak-db-0 is down or not scrapeable"
+              description: "postgres_exporter for keycloak-db-0 cannot reach the\ndatabase (pg_up=0), or Prometheus cannot reach the exporter.\nSSO still works while the other node is primary, but there is\nno HA. Check `docker logs` of the node and the README runbook.\n"
+      - eval_time: 6m
+        alertname: KeycloakDBStandbyNotStreaming
+        exp_alerts: []

@@ -51,8 +51,9 @@ ssh dockerserver-1 'docker exec keycloak-db-1 gosu postgres psql -h 127.0.0.1 -U
   "select application_name, state, pg_wal_lsn_diff(pg_current_wal_lsn(), replay_lsn) from pg_stat_replication"'
 ```
 
-Run the second command on the primary. Prometheus alert: `KeycloakDBRepmgrLagPersistent` (`thanos-rules.yml`).
-Alerts for a down node, a wrong primary count and a missing standby come in a follow-up PR.
+Run the second command on the primary. Prometheus alerts: `KeycloakDBNodeDown`, `KeycloakDBPrimaryCountWrong`,
+`KeycloakDBStandbyNotStreaming` (`terraform/portainer/locals.tf`) and `KeycloakDBRepmgrLagPersistent`
+(`thanos-rules.yml`).
 
 ## Runbook
 

@@ -1644,6 +1644,51 @@ locals {
                 can only be recovered via /reboot or power-cycle. This is
                 the phase-12 fragmentation regression guard.
 
+      # 2026-12-05: Keycloak DB pair (repmgr). Before this group only a 6h lag rule existed
+      # (thanos-rules.yml), so a dead node, a lost standby or two primaries went unseen.
+      # Runbook: dockermaster/docker/postgres-repmgr/README.md. A planned switchover takes
+      # about 30-40 s, so the `for` windows stay above that.
+      - name: keycloak-db
+        interval: 30s
+        rules:
+          - alert: KeycloakDBNodeDown
+            expr: (pg_up{job="postgres",instance=~"keycloak-db-.*"} == 0) or (up{job="postgres",instance=~"keycloak-db-.*"} == 0)
+            for: 3m
+            labels:
+              severity: warning
+              category: keycloak-db
+            annotations:
+              summary: "{{ $$labels.instance }} is down or not scrapeable"
+              description: |
+                postgres_exporter for {{ $$labels.instance }} cannot reach the
+                database (pg_up=0), or Prometheus cannot reach the exporter.
+                SSO still works while the other node is primary, but there is
+                no HA. Check `docker logs` of the node and the README runbook.
+          - alert: KeycloakDBPrimaryCountWrong
+            expr: (count(pg_replication_is_replica{job="postgres",instance=~"keycloak-db-.*"} == 0 and on(instance) pg_up{job="postgres"} == 1) or vector(0)) != 1
+            for: 2m
+            labels:
+              severity: critical
+              category: keycloak-db
+            annotations:
+              summary: "Keycloak DB has {{ $$value }} primaries (expected 1)"
+              description: |
+                0 primaries: Keycloak cannot write and SSO logins fail.
+                2 primaries: split brain, the nodes accept different writes.
+                Run `repmgr cluster show` in a node (README runbook) before
+                any change.
+          - alert: KeycloakDBStandbyNotStreaming
+            expr: (count(pg_stat_replication_pg_wal_lsn_diff{job="postgres",instance=~"keycloak-db-.*"}) or vector(0)) < 1
+            for: 5m
+            labels:
+              severity: warning
+              category: keycloak-db
+            annotations:
+              summary: "Keycloak DB primary has no streaming standby"
+              description: |
+                pg_stat_replication on the primary is empty for 5m. A failure
+                of the primary now would stop SSO. Check the standby node.
+
       # 2026-06-27: pihole-exporter (amonacoos/pihole6_exporter) leaks one
       # socket FD per failed scrape and never exits. exporter-1 spin-looped
       # a full core for ~10d after reaching the 1024 nofile ceiling, and
