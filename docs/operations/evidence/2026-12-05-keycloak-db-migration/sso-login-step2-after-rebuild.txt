@@ -1,0 +1,24 @@
+
+== keycloak (dm) 192.168.59.13
+[PASS] keycloak (dm): admin console login form accepted the admin password -- HTTP 302
+[PASS] keycloak (dm): admin console code exchanged for a token -- HTTP 200
+[PASS] keycloak (dm): admin API call with that token -- GET /admin/realms/homelab HTTP 200
+   AUTH_SESSION_ID route suffix: keycloak-2-20872
+[PASS] keycloak (dm): throw-away user kcdbtest-dd59e9 created -- HTTP 201
+[PASS] keycloak (dm): homelab login form accepted the user and redirected to Grafana -- HTTP 302 -> https://grafana.cf.lcamaral.com/login/generic_oauth
+[PASS] keycloak (dm): Grafana session for the user -- callback HTTP 302, /api/user login=kcdbtest-dd59e9@example.invalid
+   cleanup: Grafana user deleted HTTP 200
+   cleanup: Keycloak user deleted HTTP 204
+
+== keycloak-2 (ds-1) 192.168.59.43
+[PASS] keycloak-2 (ds-1): admin console login form accepted the admin password -- HTTP 302
+[PASS] keycloak-2 (ds-1): admin console code exchanged for a token -- HTTP 200
+[PASS] keycloak-2 (ds-1): admin API call with that token -- GET /admin/realms/homelab HTTP 200
+   AUTH_SESSION_ID route suffix: keycloak-2-20872
+[PASS] keycloak-2 (ds-1): throw-away user kcdbtest-eacb8c created -- HTTP 201
+[PASS] keycloak-2 (ds-1): homelab login form accepted the user and redirected to Grafana -- HTTP 302 -> https://grafana.cf.lcamaral.com/login/generic_oauth
+[PASS] keycloak-2 (ds-1): Grafana session for the user -- callback HTTP 302, /api/user login=kcdbtest-eacb8c@example.invalid
+   cleanup: Grafana user deleted HTTP 200
+   cleanup: Keycloak user deleted HTTP 204
+
+RESULT: ALL PASS

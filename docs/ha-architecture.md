@@ -148,8 +148,8 @@ giving locality and isolation.
   ```
 
   The PG JDBC driver transparently reconnects to whichever node is primary.
-- **Failback:** not automatic — a previous primary rejoins as standby after
-  repmgr promotes the other.
+- **Failback:** not automatic — a previous primary rejoins as standby (through `pg_rewind`)
+  after repmgr promotes the other. Tested 2026-12-05 in both directions.
 
 ### Portal — homelab-portal 2-replica stateless
 
@@ -197,7 +197,7 @@ HA is out of scope for the homelab:
 |---|---|---|
 | Any vault node (including leader) | none — cluster stays above quorum | auto, unseal on restart |
 | Either minio site | none — other site serves S3 + console | writes during outage sync on rejoin |
-| keycloak-db-0 primary | none — keycloak-db-1 auto-promoted | manual failback optional |
+| Either keycloak-db node (primary) | Keycloak writes stop about 35 s, then the other node is promoted | the old primary rejoins as standby by `pg_rewind` on restart |
 | Either keycloak app instance | none — Infinispan cluster survives | auto |
 | Either portal replica | none — stateless LB | auto |
 | Any pihole node | none — other 2 piholes answer via DHCP list + Unbound multi-addr | auto |
