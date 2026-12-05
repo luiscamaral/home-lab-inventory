@@ -326,12 +326,18 @@ locals {
       # in Vault at secret/homelab/watchtower (key: api_token). For now
       # use a bearer_token_file at /etc/prometheus/tokens/watchtower
       # populated out of band; long-term Vault-agent sidecar.
+      # 2026-12-05: this replica (prometheus-1, ds-1) does NOT scrape
+      # watchtower-dm (192.168.59.33). ds-1's own host shim
+      # server-net-shim also holds 192.168.59.33/32
+      # (hosts/dockerserver-1/etc/systemd/network/10-server-net-shim.network),
+      # so from ds-1 that IP reaches the local Portainer agent (307 to
+      # /containers/), not Watchtower. See docs/monitoring-coverage-gap-2026-05-07.md B.1.
+      # prometheus-2 (NAS, prometheus_scrape_config_b) still scrapes both hosts.
+      # Add the target back once the ds-1 shim moves off .33.
       - job_name: watchtower
         metrics_path: /v1/metrics
         bearer_token_file: /etc/prometheus/tokens/watchtower
         static_configs:
-          - targets: [192.168.59.33:8080]
-            labels: { instance: watchtower-dm }
           - targets: [192.168.59.36:8080]
             labels: { instance: watchtower-ds1 }
 
