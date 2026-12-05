@@ -1,0 +1,9 @@
+  # portainer_stack.alertmanager_1 will be updated in-place
+  # portainer_stack.freeswitch will be updated in-place
+  # portainer_stack.keycloak_db_0 will be updated in-place
+  # portainer_stack.minio_2 will be updated in-place
+  # portainer_stack.prometheus will be updated in-place
+  # portainer_stack.prometheus_2 will be updated in-place
+  # portainer_stack.watchtower will be updated in-place
+  # portainer_stack.watchtower_dm will be updated in-place
+Plan: 0 to add, 8 to change, 0 to destroy.
