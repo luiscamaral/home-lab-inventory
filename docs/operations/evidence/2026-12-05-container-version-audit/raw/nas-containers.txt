@@ -1,0 +1,13 @@
+# name|configured image|image id|oci version label|watchtower label|compose project|state
+/prometheus-2-thanos-sidecar-2-1|quay.io/thanos/thanos:v0.41.0|sha256:e98208c52753821b7c1e2bd63d3a2763728989027eb20daf4afd612dfc84961c||false|prometheus-2|running
+/prometheus-2-prometheus-2-1|quay.io/prometheus/prometheus:v3.11.2|sha256:232e2ff3a14b9112baec11036481e25097b41157f17e1f911a37118e7b288468||false|prometheus-2|running
+/prometheus-2-alertmanager-2-1|quay.io/prometheus/alertmanager:v0.32.0|sha256:c21aff3e8667cf8a2733e965e1a362c1b253d391c41fd7727e1cc0ab498d211f||false|prometheus-2|running
+/pihole-3-pihole-1|pihole/pihole:2026.06.0|sha256:637b4ff0203b4507c9a599f74aff28edcd508de7b29753c8b2b070bc4fdcb6f5|2026.06.0|false|pihole-3|running
+/portainer-agent|portainer/agent:2.45.3|sha256:24d8555f79794b08daf78307f6e0a2487e2613d4100213876383ae071ca29b6e|||portainer-agent|running
+/pihole-exporter-3-pihole-exporter-1|amonacoos/pihole6_exporter:latest|sha256:b59bdaf5298acc510899aedae6cc5258927387c67b3042549dadcf0bfc73cf07||false|pihole-exporter-3|running
+/tg-fresh-marmoset|twingate/connector:1|sha256:dae9b3d86267da5e3861ee652ddb3148667434d2057b7b4f1ba9bf304cfeb657||true|twingate-nas|running
+/netbootxyz|ghcr.io/linuxserver/netbootxyz:0.7.6|sha256:be4ffe6afe7cf86d954a10fcddc8f4b98f77c78d1e01d62b917693c0b1ebcf9e|0.7.6-ls222|true|netbootxyz|running
+/openspeedtest|openspeedtest/latest|sha256:c6ad5c343a9aee830a65130b5eccec89a52903691dfa4aafeba477798e75b9d4|1.26.2-alpine|true|openspeedtest|running
+/node-exporter-nas-node-exporter-1|quay.io/prometheus/node-exporter:v1.11.1|sha256:47509d7f7c15a729686d9d5eccec66abd4b2495d9ae01f637f63e6375fe93f8b||false|node-exporter-nas|running
+/cadvisor-nas-cadvisor-1|gcr.io/cadvisor/cadvisor:v0.55.1|sha256:a31688ab1366110140c0f79c130f9f6381386f1a8d9901e7d0cb41aa7bb45838||false|cadvisor-nas|running
+24.0.2
