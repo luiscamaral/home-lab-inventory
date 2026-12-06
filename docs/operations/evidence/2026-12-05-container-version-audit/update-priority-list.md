@@ -86,7 +86,12 @@ Evidence: [README.md](README.md). Every change follows rule #1 (branch, PR, merg
 | 2 | MinIO | Both sites run PGSTY Silo `RELEASE.2026-11-12`, pinned by digest. Lifecycle rules free about 590 GiB. The pre-window snapshot is deleted. | #227, #229, #235, #237, #244, #248, #250, #251, #252 |
 | 3 | Keycloak DB | Both nodes run `homelab/postgres-repmgr:17.12-repmgr5.5.1-r1`. The old Bitnami data folders are deleted. | #233, #236, #240, #241, #245, #247 |
 
-Note on finding 1 above: the cause was found and fixed by a sibling session while this audit ran. The text of finding 1 is the 2026-12-05 01:16Z state.
+Note on finding 1: a sibling session found the cause and fixed it while this audit ran. The text of finding 1 shows the state at 2026-12-05 01:16Z.
 
-Open follow-ups: minio-2 resync (239 blocks), Grafana 7-month query timeout, Keycloak DB witness and scheduled backups,
-unapplied drift in `portainer_stack.alertmanager_1` and `portainer_stack.freeswitch`, P1 to P4 above.
+Open follow-ups:
+
+- minio-2 resync (239 blocks).
+- Grafana 7-month query timeout.
+- Keycloak DB witness and scheduled backups.
+- Unapplied drift in `portainer_stack.alertmanager_1` and `portainer_stack.freeswitch`.
+- P1 to P4 above.
