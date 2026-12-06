@@ -1,0 +1,26 @@
+# name|configured image|image id|oci version label|watchtower label|compose project|state
+/grafana-grafana-1|grafana/grafana-oss:13.0.1|sha256:0f86bada30d65ef9d0183b90c1e2682ac92d53d95da8bed322b984ea78a4a73a||false|grafana|running
+/reverse-proxy-promtail-1|grafana/promtail:latest|sha256:6cfa64ec432b24a912d640e2edb940eeae2666f61861a66c121d763dd7241381|24.04|false|reverse-proxy|running
+/rproxy|nginx:1.29-otel|sha256:ae7ce7627d1f790631413add77918334d7659b525a8ec1bfb38fdce8f34d57c9||false|reverse-proxy|running
+/zot-meta-backup|python:3.13.18-alpine3.24|sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e||false|zot|running
+/zot|ghcr.io/project-zot/zot:v2.1.22|sha256:96cda11459ce6f8c60da3b03f03e9f67fd11b3ae2d82c4c04c92b3c608996080|||zot|running
+/zot-auth-init|busybox:1.37.0|sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec|||zot|exited
+/postfix-relay|boky/postfix@sha256:aafc772384232497bed875e1eb66b4d3e54ba1ebc86e2e185a6dc1dbc48182ef|sha256:aafc772384232497bed875e1eb66b4d3e54ba1ebc86e2e185a6dc1dbc48182ef||true|postfix-relay|running
+/keycloak|keycloak/keycloak:26.3|sha256:357829ec7c4693397533035092ad13b0644bcc95ded311f33a3738c4d9e9bdba|26.3.5|false|keycloak|running
+/blackbox-exporter-blackbox-exporter-1|quay.io/prometheus/blackbox-exporter:v0.28.0|sha256:e753ff9f3fc458d02cca5eddab5a77e1c175eee484a8925ac7d524f04366c2fc||false|blackbox-exporter|running
+/homelab-portal|zot.d.lcamaral.com/homelab/homelab-portal:latest|sha256:4a625ecb18ec22198706530780662205f2a11e032c527bdd90b66bea03cfc2fe||true|homelab-portal|running
+/portainer|portainer/portainer-ce:2.45.3|sha256:3609c307943bca8e5c492f69ddd6965df177208b50678a4cff28391c8dd4e96e||false|portainer-ce|running
+/keycloak-db-0|bitnamilegacy/postgresql-repmgr:17.6.0|sha256:4786542acf26d47f83d1a636d3d5c54ffd5156a4cdbd3eb1678d750046c9bccb|17.6.0|false|keycloak-db-0|running
+/vault|hashicorp/vault:1.21|sha256:4e33b126a59c0c333b76fb4e894722462659a6bec7c48c9ee8cea56fccfd2569||false|vault|running
+/pihole-exporter-1-pihole-exporter-1|amonacoos/pihole6_exporter:latest|sha256:daedc7f5c52f4a8895bae0c1a044a3428a1e884da7ada038ca8e2f4f6742de69||false|pihole-exporter-1|running
+/otel-collector-otel-collector-1|otel/opentelemetry-collector-contrib:0.110.0|sha256:0ed3688bbb02dabc0429ef648ebe3e9c53aca5e7c5a6b1a4a61b9f583b823e36|0.110.0||otel-collector|running
+/nginx-exporter-nginx-exporter-1|nginx/nginx-prometheus-exporter:1.5.1|sha256:9f6d963bb2b19d706d401cc3e2c3ea8de2f1c471b96a2156ca45e76f650b1625|1.5.1|false|nginx-exporter|running
+/karma-karma-1|ghcr.io/prymitive/karma:v0.122|sha256:87312daa8b8ca740e2acd427fc996724f8c69e36b9f0ad15c1961c1e4ccb1987|v0.122|false|karma|running
+/postgres-exporter-keycloak-db-0-postgres-exporter-1|quay.io/prometheuscommunity/postgres-exporter:v0.19.1|sha256:e96064f876226d94bb6ce48a4c4b3dd76edba91168ec1ab024e5c4b959310b0f||false|postgres-exporter-keycloak-db-0|running
+/thanos-query-thanos-query-1|quay.io/thanos/thanos:v0.41.0|sha256:cf3e9b292e4302ad4a4955b56379703aea39516607d382a57604a3d003c35d10||false|thanos-query|running
+/registry|registry:2|sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373||true|docker-registry|running
+/pve-exporter-pve-exporter-1|prompve/prometheus-pve-exporter:3.8.2|sha256:e3d501a82df58bc0dd0e3f1fb49f4c10d3069e71ddad68b1fbb773b65da0c177|3.8.2|false|pve-exporter|running
+/cloudflare-tunnel-cloudflare-1|cloudflare/cloudflared:latest|sha256:6b599ca3e974349ead3286d178da61d291961182ec3fe9c505e1dd02c8ac31b0||true|cloudflare-tunnel|running
+/watchtower|containrrr/watchtower:latest|sha256:6dd50763bbd632a83cb154d5451700530d1e44200b268a4e9488fefdfcf2b038||false|watchtower|running
+/node-exporter-dm-node-exporter-1|quay.io/prometheus/node-exporter:v1.11.1|sha256:0f422f62c15f154af8d8572b23d623aebfb10cec73a5c654d18f911f3f9df241||false|node-exporter-dm|running
+/cadvisor-dm-cadvisor-1|gcr.io/cadvisor/cadvisor:v0.55.1|sha256:3de2bd5203120b866d74a9b283b2ffb8ec382fbf9dc321814700c6ea6f44ec57||false|cadvisor-dm|running
