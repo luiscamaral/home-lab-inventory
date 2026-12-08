@@ -21,6 +21,7 @@ upnp:
     - allow 1024-65535 192.168.0.38 1024-65535   # PS5LA-Ethernet
     - allow 1024-65535 192.168.0.49 1024-65535   # computer-andre
     - allow 1024-65535 192.168.1.50 1024-65535   # NAS (Synology bond0.10). Added by the user 2026-12-08, risk accepted
+    - allow 1024-65535 192.168.2.50 1024-65535   # NAS (Synology 10G eth4.10). Added by the user 2026-12-08, risk accepted
   # Fields left empty in the GUI. Listed so a GUI change shows up as drift.
   empty: [overridewanip, download, upload, upnpqueue, presentationurl, modelnumber, logpackets, sysuptime]
 
