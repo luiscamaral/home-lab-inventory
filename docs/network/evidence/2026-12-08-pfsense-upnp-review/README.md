@@ -56,3 +56,20 @@ The user said: "Add nas and select HOME only. Apply it now and let me know if it
 Before the PR, the user changed the GUI again. Interfaces became `opt2` (HOME) only, and the NAS entry became
 `192.168.1.50` (`bond0.10`, MAC `90:09:d0:1a:5a:09`). The repo now matches that. The PR also turns STUN off,
 because STUN is the cause of the exit. The dry run before the PR showed one change: `enable_stun: 'on' -> ''`.
+
+## Follow-up: "Socket operation on non-socket" errors, 2026-12-08 00:40 MST
+
+- The current `routing.log` has 1519 lines of `sendto(udp_shutdown=0) to <group>: Socket operation on non-socket`.
+  The groups are `239.255.255.250`, `FF02::C`, `FF05::C` and `FF0E::C`.
+- Every one of them belongs to a PID that logged `Performing STUN failed. EXITING`. That covers 11 PIDs, from
+  2026-11-26 19:50 to 2026-12-08 00:28. Each failed start logged 44 to 174 of these lines.
+- The STUN check runs before the SSDP sockets open. On exit, the shutdown code sends good-bye notices on sockets
+  that do not exist yet, so each send fails.
+- The rotated logs (`routing.log.0` to `.98`) have 0 of these lines. They show normal shutdowns (PIDs 43577,
+  45864, 51381, 6719) with no errors.
+- Since the fix (PID 44130, started 00:35:29), the log has 0 of these lines.
+- Result: these lines were a side effect of the STUN exit. No separate fix is needed.
+
+Another line seen after the fix, for information only:
+`SSDP packet sender 192.168.16.2:48651 (if_index=14) not from a LAN, ignoring`. Interface 14 is `ix0.205` (IoT).
+The daemon now listens on HOME only, so it ignores this request, as intended.
