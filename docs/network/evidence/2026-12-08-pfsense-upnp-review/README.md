@@ -49,3 +49,10 @@ All other fields match.
 
 - Whether the PS5 or the NAS needs UPnP now. The daemon has not run since 2026-11-26.
 - Why the GUI was edited tonight.
+
+## User decision, 2026-12-08 00:3x MST
+
+The user said: "Add nas and select HOME only. Apply it now and let me know if it fix the issue."
+Before the PR, the user changed the GUI again. Interfaces became `opt2` (HOME) only, and the NAS entry became
+`192.168.1.50` (`bond0.10`, MAC `90:09:d0:1a:5a:09`). The repo now matches that. The PR also turns STUN off,
+because STUN is the cause of the exit. The dry run before the PR showed one change: `enable_stun: 'on' -> ''`.

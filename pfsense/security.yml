@@ -10,13 +10,17 @@ upnp:
   enable_upnp: true
   enable_natpmp: true
   ext_iface: wan
-  interfaces: [lan, opt2, opt3, opt5]   # ADMIN, HOME, SRVAN, IoT
-  stun: {enable: true, host: stun.l.google.com, port: 19302}
+  # 2026-12-08: HOME only, because every ACL host is on HOME. STUN off: the WAN has a public address, and
+  # stun.l.google.com fails the RFC 5780 test, so miniupnpd 2.3.11 exited on every start since 2026-11-26.
+  # Evidence: docs/network/evidence/2026-12-08-pfsense-upnp-review/.
+  interfaces: [opt2]                    # HOME
+  stun: {enable: false, host: stun.l.google.com, port: 19302}
   default_deny: true                    # permdefault: deny every host not in acl
   acl:                                  # miniupnpd "allow|deny ext_ports int_ip int_ports" lines, in order
     - allow 1024-65535 192.168.0.32 1024-65535   # PS5LA (Wi-Fi)
     - allow 1024-65535 192.168.0.38 1024-65535   # PS5LA-Ethernet
     - allow 1024-65535 192.168.0.49 1024-65535   # computer-andre
+    - allow 1024-65535 192.168.1.50 1024-65535   # NAS (Synology bond0.10). Added by the user 2026-12-08, risk accepted
   # Fields left empty in the GUI. Listed so a GUI change shows up as drift.
   empty: [overridewanip, download, upload, upnpqueue, presentationurl, modelnumber, logpackets, sysuptime]
 
