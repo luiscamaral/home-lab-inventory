@@ -73,3 +73,13 @@ because STUN is the cause of the exit. The dry run before the PR showed one chan
 Another line seen after the fix, for information only:
 `SSDP packet sender 192.168.16.2:48651 (if_index=14) not from a LAN, ignoring`. Interface 14 is `ix0.205` (IoT).
 The daemon now listens on HOME only, so it ignores this request, as intended.
+
+## Follow-up: late NAS alert and GUI drift, 2026-12-08 00:51 MST
+
+- The NAS Log Center (`192.168.32.50`) raised an alert at 00:50:21 for `sendto(udp_shutdown=0) to 239.255.255.250:
+  Socket operation on non-socket`. On pfSense, the last such line in any `/var/log/*.log` is from 00:28:57. There
+  are 0 such lines from 00:29 to 00:51. The NAS Log Center database was not read: the NAS account has no sudo.
+- A GUI save at 00:40:35 (`lamaral@192.168.0.7`) restarted miniupnpd cleanly (PID 36521). It also changed the ACL
+  entry `192.168.1.50` to `192.168.2.50` and cleared `stun_host` and `stun_port`.
+- The user then said: "Use the bind and the 10g, both." The repo now allows both NAS addresses:
+  `192.168.1.50` (`bond0.10`) and `192.168.2.50` (`eth4.10`, 10G).
