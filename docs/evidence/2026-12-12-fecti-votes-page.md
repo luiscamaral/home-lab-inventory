@@ -105,3 +105,21 @@ LAN name `fecti.d.lcamaral.com`. None of them is a cloud resource.
 - Cloudflare edge caching behaviour (needs the apply).
 - Portainer deploy of Compose `configs.content` for this stack (the same
   feature already works for the rproxy and pihole stacks).
+
+## Apply 1 (PR #260, 21:26 UTC): app stacks failed
+
+From a clean detached checkout of `10e7146` (`.worktrees/apply-pr260`), state
+backup `terraform.tfstate.pre-apply-main-pr260-1797110807`.
+
+- `terraform apply -target=portainer_stack.fecti_votes`: 3 stacks created in
+  Portainer (ids 179, 180, 181). Terraform then got `409 Stack deployment is
+  already in progress` and marked all three tainted.
+- Portainer API `DeploymentStatus` for each stack: `compose up operation
+  failed: cannot create config "fecti-votes_app_py" in read-only service
+  fecti-votes: file is the sole supported option`.
+- Live: containers `fecti-votes`, `-2`, `-3` in state `Created`, never started.
+- Cause: Compose copies a `configs: content` file into the container
+  filesystem. It refuses that for a `read_only` service.
+- Fix PR: drop `read_only`, keep `user 65534`, `cap_drop ALL`,
+  `no-new-privileges` and the memory limit. The tainted stacks get replaced on
+  the next apply.

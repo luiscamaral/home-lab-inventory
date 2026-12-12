@@ -33,8 +33,9 @@ resolves the name per request (`resolver 127.0.0.11`), so a missing copy gives
 a 502 and does not stop Nginx. No `docker-servers-net` IP is used.
 
 Terraform passes `app.py` into the stock `python:3.13-alpine` image. It
-goes in as a Compose config, so there is nothing to build. The container runs as `nobody`, read-only,
-with no capabilities and 128 MB of memory.
+goes in as a Compose config, so there is nothing to build. The container runs as `nobody`, with no
+capabilities and 128 MB of memory. It is not read-only: Compose cannot copy a
+`configs: content` file into a read-only container.
 
 ## Change it
 

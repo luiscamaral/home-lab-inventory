@@ -46,7 +46,8 @@ services:
     expose:
       - "8080"
     user: "65534:65534"
-    read_only: true
+    # No read_only: Compose copies `configs: content` into the container
+    # filesystem and refuses to do it for a read-only service.
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     mem_limit: 128m
