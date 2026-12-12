@@ -1,0 +1,65 @@
+name: ${stack_name}
+
+# fecti-votes — public page with the FECTI 2026 project votes, rendered
+# on the server (https://fecti.cf.lcamaral.com).
+#
+# One copy runs next to each nginx rproxy (dm, ds-1, ds-2) on that host's
+# `rproxy` bridge network, with the alias `fecti-votes`. Each rproxy
+# reaches its local copy by name, so this needs no docker-servers-net IP
+# (the .59.0/26 pool is full).
+#
+# The app is Python stdlib only. Terraform passes app.py in as a Compose
+# config, so there is no image to build. It keeps the data 30 s and sends
+# Cache-Control with the seconds left, which Cloudflare honours through
+# the cache rule in terraform/cloudflare.
+#
+# Rendered from stacks/fecti-votes.yml.tftpl; source in stacks/fecti-votes/.
+
+networks:
+  rproxy:
+    name: rproxy
+    external: true
+
+configs:
+  app_py:
+    content: |
+      ${indent(6, replace(app_py, "$", "$$"))}
+
+services:
+  fecti-votes:
+    image: python:3.13-alpine
+    container_name: ${stack_name}
+    hostname: ${stack_name}
+    networks:
+      rproxy:
+        aliases:
+          - fecti-votes
+    command: [python3, -u, /app/app.py]
+    configs:
+      - source: app_py
+        target: /app/app.py
+        mode: 0444
+    environment:
+      FECTI_CATEGORY: "15"
+      CACHE_SECONDS: "30"
+      PORT: "8080"
+    expose:
+      - "8080"
+    user: "65534:65534"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    labels:
+      loki.logging: "true"
+      com.centurylinklabs.watchtower.enable: "false"
+      com.docker.stack: "${stack_name}"
+      com.docker.service: "fecti-votes"
+      portainer.autodeploy: "false"

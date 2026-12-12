@@ -1,0 +1,80 @@
+# fecti.cf.lcamaral.com FECTI vote board: pre-change evidence
+
+Collected 2026-12-12 20:40–20:52 UTC by the pi agent `inv-fecti-votes-page`,
+from the Mac (LAN), worktree `.worktrees/fecti-votes-page`, branch
+`feat/fecti-votes-page`.
+
+## Request
+
+User, 2026-12-12 (exact words): "Use our infra project, from
+`~/SynDrive/05.Code/Dev/lamaral/home/inventory` and it's herdr session. Open a
+herdr space there and use that space to create a page exposed on cloudfront
+using 'cf', that renders server side and cache for 30 secs between refreshes."
+Then: "I've moved the 'pi' session to inside herdr session now. Please proceed
+and do."
+
+"cf" is read as the repo's `*.cf.lcamaral.com` (Cloudflare tunnel `bologna`),
+not AWS CloudFront.
+
+## Golden rule: new cloud resources and acceptance
+
+| Resource | Provider / account | Cost | Delete |
+|---|---|---|---|
+| DNS CNAME `fecti.cf.lcamaral.com` (proxied) | Cloudflare, zone `lcamaral.com` (`d91929b4…`), Free plan | $0 | remove `cloudflare_dns_record.fecti_cf_tunnel`, apply |
+| Tunnel `bologna` ingress entry `fecti.cf.lcamaral.com` | Cloudflare Zero Trust, same account | $0 | remove the entry, apply |
+| Zone ruleset `http_request_cache_settings`, rule `fecti_votes_30s` | Cloudflare, same zone | $0 (Free plan includes 10 cache rules) | remove `cloudflare_ruleset.cache_settings`, apply |
+
+Acceptance status: **PENDING.** "Please proceed and do" approves the wider
+task, which the golden rule says does not count. On 2026-12-12 20:52 UTC nothing
+in Cloudflare was created. The PR must not be applied until the user says yes to these
+three named resources. Record the user's exact words and time here when they do.
+
+## Checks
+
+### Zone rulesets (read-only API call, 20:5x UTC)
+
+`GET /zones/d91929b4…/rulesets` returned only managed rulesets.
+They are
+`http_request_sanitize`, `http_response_firewall_custom`,
+`http_request_firewall_managed` and `ddos_l7`. No zone `http_request_cache_settings`
+ruleset exists, so creating one will not conflict.
+
+### Terraform plans (read-only, `-lock=false`, state from the main checkout)
+
+- `terraform/cloudflare`: 2 to add (`fecti_cf_tunnel`, `cache_settings`),
+  1 to change (`bologna` tunnel config). One ingress entry goes in before
+  `bologna.lcamaral.com`. The later entries move down one place. Their content stays the same.
+  The DreamHost refresh of `dreamhost_dns_record.cf_wildcard` failed with
+  `invalid character '<'` (an HTML reply from the DreamHost API). Not related.
+  Apply this root with `-target` for the three resources.
+- `terraform/portainer` (targets `fecti_votes`, `reverse_proxy{,_2,_3}`):
+  3 to add, 3 to change, 0 to destroy. The rproxy changes only add lines:
+  51 added, 0 removed per stack (the `vhost_fecti_cf_lcamaral_com_conf` config).
+  No drift in those stacks.
+
+### rproxy hosts (read-only `ssh … docker`)
+
+- `rproxy` bridge network exists on dockermaster, dockerserver-1, dockerserver-2.
+- `rproxy`, `rproxy-2`, `rproxy-3` all use `nameserver 127.0.0.11` (Docker DNS),
+  which the vhost's runtime `resolver` needs.
+- The `docker-servers-net` pool `192.168.59.0/26` has no free address.
+  The last unlisted ones (.33, .34, .36, .53, .59–.62) all answer ping.
+  So the app uses the `rproxy` bridge instead.
+
+### Local tests (Rancher Desktop, not the homelab)
+
+- `app.py` on the Mac: first request 15 s (28 pages), then served from memory.
+  After 30 s a request returned in 3 ms with the old data and started a
+  background refresh. Cache-Control showed `max-age=29…1`.
+- Container `python:3.13-alpine` ran with `--user 65534 --read-only --cap-drop ALL`.
+  Behind `nginx:1.29` with the new vhost: GET 200, POST 403, HTTP to HTTPS 301.
+- Nginx started with no app container present. The upstream name is resolved
+  per request, so a missing app gives a 502, not a failed Nginx start.
+- Not tested locally: name resolution through `127.0.0.11` (nerdctl has no
+  Docker DNS). The live check above shows the rproxies use it.
+
+## Not checked
+
+- Cloudflare edge caching behaviour (needs the apply).
+- Portainer deploy of Compose `configs.content` for this stack (the same
+  feature already works for the rproxy and pihole stacks).
