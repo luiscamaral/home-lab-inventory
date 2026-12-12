@@ -1536,3 +1536,31 @@ resource "portainer_stack" "nomad_embedding_eval" {
     corpus    = file("${path.module}/../../tests/fixtures/nomad-embedding-eval.json")
   })
 }
+
+# ──────────────────────────────────────────────
+# fecti-votes → dm, ds-1, ds-2 — public FECTI 2026 vote board
+# (fecti.cf.lcamaral.com). One copy per rproxy host on the `rproxy`
+# bridge network (alias `fecti-votes`); no docker-servers-net IP.
+# app.py is passed in as a Compose config on the stock python image.
+# ──────────────────────────────────────────────
+locals {
+  fecti_votes_app = file("${path.module}/stacks/fecti-votes/app.py")
+  fecti_votes_endpoints = {
+    "fecti-votes"   = var.endpoint_id
+    "fecti-votes-2" = var.ds1_endpoint_id
+    "fecti-votes-3" = var.ds2_endpoint_id
+  }
+}
+
+resource "portainer_stack" "fecti_votes" {
+  for_each        = local.fecti_votes_endpoints
+  name            = each.key
+  endpoint_id     = each.value
+  deployment_type = "standalone"
+  method          = "string"
+
+  stack_file_content = templatefile("${path.module}/stacks/fecti-votes.yml.tftpl", {
+    stack_name = each.key
+    app_py     = local.fecti_votes_app
+  })
+}

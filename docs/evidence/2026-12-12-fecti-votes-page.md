@@ -1,0 +1,107 @@
+# fecti.cf.lcamaral.com FECTI vote board: pre-change evidence
+
+Collected 2026-12-12 20:40–20:52 UTC by the pi agent `inv-fecti-votes-page`,
+from the Mac (LAN), worktree `.worktrees/fecti-votes-page`, branch
+`feat/fecti-votes-page`.
+
+## Request
+
+User, 2026-12-12 (exact words): "Use our infra project, from
+`~/SynDrive/05.Code/Dev/lamaral/home/inventory` and it's herdr session. Open a
+herdr space there and use that space to create a page exposed on cloudfront
+using 'cf', that renders server side and cache for 30 secs between refreshes."
+Then: "I've moved the 'pi' session to inside herdr session now. Please proceed
+and do."
+
+"cf" is read as the repo's `*.cf.lcamaral.com` (Cloudflare tunnel `bologna`),
+not AWS CloudFront.
+
+## Golden rule: new cloud resources and acceptance
+
+| Resource | Provider / account | Cost | Delete |
+|---|---|---|---|
+| DNS CNAME `fecti.cf.lcamaral.com` (proxied) | Cloudflare, zone `lcamaral.com` (`d91929b4…`), Free plan | $0 | remove `cloudflare_dns_record.fecti_cf_tunnel`, apply |
+| Tunnel `bologna` ingress entry `fecti.cf.lcamaral.com` | Cloudflare Zero Trust, same account | $0 | remove the entry, apply |
+| Zone ruleset `http_request_cache_settings`, rule `fecti_votes_30s` | Cloudflare, same zone | $0 (Free plan includes 10 cache rules) | remove `cloudflare_ruleset.cache_settings`, apply |
+
+Acceptance status: **PENDING.** "Please proceed and do" approves the wider
+task, which the golden rule says does not count. On 2026-12-12 20:52 UTC nothing
+in Cloudflare was created. The PR must not be applied until the user says yes to these
+three named resources. Record the user's exact words and time here when they do.
+
+## Checks
+
+### Zone rulesets (read-only API call, 20:5x UTC)
+
+`GET /zones/d91929b4…/rulesets` returned only managed rulesets.
+They are
+`http_request_sanitize`, `http_response_firewall_custom`,
+`http_request_firewall_managed` and `ddos_l7`. No zone `http_request_cache_settings`
+ruleset exists, so creating one will not conflict.
+
+### Terraform plans (read-only, `-lock=false`, state from the main checkout)
+
+- `terraform/cloudflare`: 2 to add (`fecti_cf_tunnel`, `cache_settings`),
+  1 to change (`bologna` tunnel config). One ingress entry goes in before
+  `bologna.lcamaral.com`. The later entries move down one place. Their content stays the same.
+  The DreamHost refresh of `dreamhost_dns_record.cf_wildcard` failed with
+  `invalid character '<'` (an HTML reply from the DreamHost API). Not related.
+  Apply this root with `-target` for the three resources.
+- `terraform/portainer` (targets `fecti_votes`, `reverse_proxy{,_2,_3}`):
+  3 to add, 3 to change, 0 to destroy. The rproxy changes only add lines:
+  51 added, 0 removed per stack (the `vhost_fecti_cf_lcamaral_com_conf` config).
+  No drift in those stacks.
+
+### rproxy hosts (read-only `ssh … docker`)
+
+- `rproxy` bridge network exists on dockermaster, dockerserver-1, dockerserver-2.
+- `rproxy`, `rproxy-2`, `rproxy-3` all use `nameserver 127.0.0.11` (Docker DNS),
+  which the vhost's runtime `resolver` needs.
+- The `docker-servers-net` pool `192.168.59.0/26` has no free address.
+  The last unlisted ones (.33, .34, .36, .53, .59–.62) all answer ping.
+  So the app uses the `rproxy` bridge instead.
+
+### Local tests (Rancher Desktop, not the homelab)
+
+- `app.py` on the Mac: first request 15 s (28 pages), then served from memory.
+  After 30 s a request returned in 3 ms with the old data and started a
+  background refresh. Cache-Control showed `max-age=29…1`.
+- Container `python:3.13-alpine` ran with `--user 65534 --read-only --cap-drop ALL`.
+  Behind `nginx:1.29` with the new vhost: GET 200, POST 403, HTTP to HTTPS 301.
+- Nginx started with no app container present. The upstream name is resolved
+  per request, so a missing app gives a 502, not a failed Nginx start.
+- Not tested locally: name resolution through `127.0.0.11` (nerdctl has no
+  Docker DNS). The live check above shows the rproxies use it.
+
+## LAN name `fecti.d.lcamaral.com` (added 21:10 UTC)
+
+User, 2026-12-12 (exact words): "Can you make it work from my local network also? Is it up now?"
+
+- Live check at 21:06 UTC: `https://fecti.cf.lcamaral.com/` and
+  `https://fecti.d.lcamaral.com/` both failed (HTTP 000). Nothing is deployed.
+  `fecti.cf` already resolves to Cloudflare through the DreamHost wildcard.
+  `fecti.d` does not resolve.
+- Change: three `address=` lines in `pihole/dnsmasq.d/04-d-lcamaral-com.conf`
+  (rproxies .28, .48, .49, like `karma.d`), and a second vhost server block
+  with the `d.lcamaral.com` certificate. LAN only, no cloud resource.
+- `nginx -t` with both server blocks: ok.
+- Plan (portainer, targets add `pihole_2`, `pihole_3`): 3 to add, 5 to change.
+  pihole stacks +5 lines, 0 removed. rproxy stacks +85 lines, 0 removed.
+- `scripts/sync-host-overrides.py` dry run: pihole-1 LXC
+  `04-d-lcamaral-com.conf` would update. It also shows unrelated pfSense drift:
+  `+ postfix-relay.d.lcamaral.com -> 192.168.59.14`. Apply with `--no-pfsense`.
+
+## Split (21:20 UTC)
+
+User, 2026-12-12 (exact words): "Please deploy and make it available asap"
+
+This does not name the three Cloudflare resources, so it does not meet the
+golden rule. The Cloudflare changes moved to a separate PR that waits for
+named acceptance. This PR deploys only the app, the rproxy vhost and the
+LAN name `fecti.d.lcamaral.com`. None of them is a cloud resource.
+
+## Not checked
+
+- Cloudflare edge caching behaviour (needs the apply).
+- Portainer deploy of Compose `configs.content` for this stack (the same
+  feature already works for the rproxy and pihole stacks).
