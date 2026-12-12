@@ -123,3 +123,40 @@ backup `terraform.tfstate.pre-apply-main-pr260-1797110807`.
 - Fix PR: drop `read_only`, keep `user 65534`, `cap_drop ALL`,
   `no-new-privileges` and the memory limit. The tainted stacks get replaced on
   the next apply.
+
+## Apply 2 (PR #261 `0ea3285`, then the remaining #260 steps, 21:28–21:37 UTC)
+
+All from the clean detached checkout `.worktrees/apply-pr260` at `0ea3285`.
+State backups: `terraform.tfstate.pre-apply-main-pr261-*`, `…-pr260-rproxy-*`,
+`…-pr260-pihole-*`.
+
+1. `-target=portainer_stack.fecti_votes`: the 3 tainted stacks were replaced.
+   Terraform again reported `409 … deployment is already in progress` and
+   tainted them. Portainer API showed status 1 and deployment status success
+   for stacks 182, 183, 184, and all three containers were `Up (healthy)`.
+   The 409 is the provider's finalize call racing Portainer's async deploy.
+   I ran `terraform untaint` on the three (state only). The plan then showed
+   "No changes".
+2. `reverse_proxy{,_2,_3}`: 3 changed, +85 lines each, 0 removed. Redeployed
+   `reverse-proxy-3`, `-2`, then `reverse-proxy`, one at a time. Each rproxy
+   answered `fecti.d` with 200 (28 projects, valid certificate). `karma.d`
+   still answered 200 on each.
+3. `pihole_2`, `pihole_3`: +5 lines each. Redeployed pihole-3, checked, then
+   pihole-2. `scripts/sync-host-overrides.py --apply --no-pfsense` pushed
+   `04-d-lcamaral-com.conf` to pihole-1 and reloaded FTL. All three piholes
+   answer `fecti.d.lcamaral.com` with .28, .48, .49.
+
+### Live check, 21:37–21:38 UTC, from the Mac on the LAN
+
+- `dig fecti.d.lcamaral.com` (system resolver): .28, .48, .49.
+- `GET https://fecti.d.lcamaral.com/`: 200 in 0.05–0.07 s, 28 projects,
+  3115 votes. `/votes.json` 200. HTTP redirects to HTTPS (301).
+- The first request after a pause got data from 21:35:21 with `max-age=1` and
+  started a refresh. 20 s later the data was from 21:37:40 with `max-age=7`.
+- Each rproxy host has its own app copy and its own 30 s cache.
+
+## Cloudflare part
+
+Moved to its own PR, together with this evidence update. It waits for the
+user to accept the DNS record, the tunnel ingress entry and the cache rule by
+name.
