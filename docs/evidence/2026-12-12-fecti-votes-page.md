@@ -166,3 +166,38 @@ State backups: `terraform.tfstate.pre-apply-main-pr261-*`, `…-pr260-rproxy-*`,
 Moved to its own PR, together with this evidence update. It waits for the
 user to accept the DNS record, the tunnel ingress entry and the cache rule by
 name.
+
+## Apply 3 (PR #262 `fc106a6`, Cloudflare, 21:41–21:46 UTC)
+
+From the clean detached checkout `.worktrees/apply-pr260` at `fc106a6`.
+State backup `terraform/cloudflare/terraform.tfstate.pre-apply-main-pr262-*`.
+Acceptance recorded above (21:39:54 UTC).
+
+- Plan with the 3 targets: 2 to add, 1 to change. Same as the PR.
+- `cloudflare_dns_record.fecti_cf_tunnel`: created (`bb0bdf62…`).
+- `cloudflare_zero_trust_tunnel_cloudflared_config.bologna`: updated.
+- `cloudflare_ruleset.cache_settings`: **failed**, `POST /zones/…/rulesets`
+  returned `403 {"code":10000,"message":"Authentication error"}`. A read-only
+  list of the zone rulesets showed it was not created. One retry got the same
+  403. The API token has no permission to edit cache rules. The token cannot
+  edit itself; only the user can add the permission in the dashboard.
+- The token also gets `9109 Unauthorized` on `GET …/ssl/certificate_packs`.
+
+### Live check, 21:46 UTC, from the Mac
+
+- The edge certificate for `fecti.cf.lcamaral.com` (Google Trust Services WE1)
+  was issued about 60 s after the DNS record. Before that, TLS failed with
+  `handshake failure`.
+- `GET https://fecti.cf.lcamaral.com/`: 200 in 0.12–0.16 s, 28 projects,
+  3182 votes. `server: cloudflare`, `cf-cache-status: DYNAMIC`.
+  `/votes.json` 200. POST 403.
+- Data age stayed within the app's 30 s cache (21:45:35, then 21:45:57).
+- `auth.cf`, `grafana.cf`, `login.cf` and `fecti.d` still answer.
+
+### State after apply
+
+- Public page: live. The 30 s cache is the app's own cache. Cloudflare passes
+  every request through (`DYNAMIC`) until the cache rule exists.
+- Drift: `main` defines `cloudflare_ruleset.cache_settings`, the zone does not
+  have it. A plan of this root shows "1 to add" for it until the token gets
+  the permission and the rule is applied.
