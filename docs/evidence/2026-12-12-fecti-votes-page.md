@@ -73,6 +73,24 @@ ruleset exists, so creating one will not conflict.
 - Not tested locally: name resolution through `127.0.0.11` (nerdctl has no
   Docker DNS). The live check above shows the rproxies use it.
 
+## LAN name `fecti.d.lcamaral.com` (added 21:10 UTC)
+
+User, 2026-12-12 (exact words): "Can you make it work from my local network also? Is it up now?"
+
+- Live check at 21:06 UTC: `https://fecti.cf.lcamaral.com/` and
+  `https://fecti.d.lcamaral.com/` both failed (HTTP 000). Nothing is deployed.
+  `fecti.cf` already resolves to Cloudflare through the DreamHost wildcard.
+  `fecti.d` does not resolve.
+- Change: three `address=` lines in `pihole/dnsmasq.d/04-d-lcamaral-com.conf`
+  (rproxies .28, .48, .49, like `karma.d`), and a second vhost server block
+  with the `d.lcamaral.com` certificate. LAN only, no cloud resource.
+- `nginx -t` with both server blocks: ok.
+- Plan (portainer, targets add `pihole_2`, `pihole_3`): 3 to add, 5 to change.
+  pihole stacks +5 lines, 0 removed. rproxy stacks +85 lines, 0 removed.
+- `scripts/sync-host-overrides.py` dry run: pihole-1 LXC
+  `04-d-lcamaral-com.conf` would update. It also shows unrelated pfSense drift:
+  `+ postfix-relay.d.lcamaral.com -> 192.168.59.14`. Apply with `--no-pfsense`.
+
 ## Not checked
 
 - Cloudflare edge caching behaviour (needs the apply).

@@ -1,8 +1,12 @@
 # fecti-votes
 
-Public page with the project votes of FECTI 2026, category 15
-(Desenvolvimento de Tecnologia, Ensino Médio/Técnico):
-<https://fecti.cf.lcamaral.com>. JSON: `/votes.json`.
+Page with the project votes of FECTI 2026, category 15
+(Desenvolvimento de Tecnologia, Ensino Médio/Técnico). JSON: `/votes.json`.
+
+| URL | Who | Path |
+|---|---|---|
+| <https://fecti.cf.lcamaral.com> | Anyone | Cloudflare edge (cached 30 s), tunnel `bologna`, rproxy |
+| <https://fecti.d.lcamaral.com> | LAN only | pihole multi-A to the three rproxies |
 
 ## How it works
 
@@ -44,4 +48,6 @@ merge, apply `portainer_stack.fecti_votes` from `main`.
    is the only rule, delete the whole `cloudflare_ruleset.cache_settings`.
 2. Delete `dockermaster/docker/compose/nginx-rproxy/vhost.d/fecti.cf.lcamaral.com.conf`,
    apply the three rproxy stacks and redeploy them one at a time.
-3. Delete `portainer_stack.fecti_votes` and this folder, then apply.
+3. Delete the `fecti.d.lcamaral.com` lines in `pihole/dnsmasq.d/04-d-lcamaral-com.conf`.
+   Apply `pihole_2` and `pihole_3`, then run `scripts/sync-host-overrides.py --apply --no-pfsense`.
+4. Delete `portainer_stack.fecti_votes` and this folder, then apply.
