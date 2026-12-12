@@ -24,7 +24,13 @@ not AWS CloudFront.
 | Tunnel `bologna` ingress entry `fecti.cf.lcamaral.com` | Cloudflare Zero Trust, same account | $0 | remove the entry, apply |
 | Zone ruleset `http_request_cache_settings`, rule `fecti_votes_30s` | Cloudflare, same zone | $0 (Free plan includes 10 cache rules) | remove `cloudflare_ruleset.cache_settings`, apply |
 
-Acceptance status: **PENDING.** "Please proceed and do" approves the wider
+Acceptance status: **ACCEPTED** at 2026-12-12T21:39:54Z. User's exact words: "yes to the
+Cloudflare DNS record fecti.cf.lcamaral.com, the bologna tunnel ingress entry,
+and the cache rule fecti_votes_30s". Billing check: all three are on the
+Cloudflare Free plan, $0. The Free plan includes 10 cache rules, and the zone
+had none (read-only API call above).
+
+Earlier status, kept for the record: **PENDING.** "Please proceed and do" approves the wider
 task, which the golden rule says does not count. On 2026-12-12 20:52 UTC nothing
 in Cloudflare was created. The PR must not be applied until the user says yes to these
 three named resources. Record the user's exact words and time here when they do.
