@@ -5,7 +5,7 @@ Page with the project votes of FECTI 2026, category 15
 
 | URL | Who | Path |
 |---|---|---|
-| <https://fecti.cf.lcamaral.com> (pending the Cloudflare PR) | Anyone | Cloudflare edge (cached 30 s), tunnel `bologna`, rproxy |
+| <https://fecti.cf.lcamaral.com> | Anyone | Cloudflare edge (cached 30 s), tunnel `bologna`, rproxy |
 | <https://fecti.d.lcamaral.com> | LAN only | pihole multi-A to the three rproxies |
 
 ## How it works
@@ -19,6 +19,22 @@ Page with the project votes of FECTI 2026, category 15
   makes the HTML cacheable and keeps that header. A visitor sees data at most
   about 30 s plus one scrape old. The page reloads itself every 30 s.
 - The app never requests the FECTI `/votar/` link, because that casts a vote.
+
+## The "Math" vote button
+
+Project 3440 (`VOTE_PROJECT`) has a green "∑ Math" button.
+
+- The button is a plain link to FECTI's `/votar/3440`, opened in a new tab.
+  The visitor votes on FECTI itself, with their own FECTI session. The page
+  stays open in the first tab.
+- The page cannot see FECTI's HTTP status: FECTI sends no CORS headers, so a
+  browser gets an opaque reply. Our server does not cast the vote either,
+  because then every click would be a vote from one IP with no session.
+- Instead, the page polls `/live/3440` every 2 s for up to 20 s. That endpoint
+  re-reads only project 3440's count, at most once per 3 s per app copy.
+- A bold green "+1" rises and fades out (2.1 s, 8 steps) only when the count
+  went up from the value seen before the click.
+- The page reloads itself every 30 s, but waits while a vote check runs.
 
 ## Where it runs
 
