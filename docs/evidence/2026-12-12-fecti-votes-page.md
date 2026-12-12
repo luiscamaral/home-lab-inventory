@@ -229,3 +229,13 @@ Tests against a fake local FECTI (no real vote cast), headless Chrome:
 - `/live/3440` returns the count. `/live/<other id>` returns 404.
 
 Cache rule retry at 21:49 UTC from `ed0d970`: still `403 Authentication error`.
+
+## Cold-start 503 (22:04 UTC) and fix
+
+After the #264 redeploy, `fecti.d` returned 503 three times in 0.05 s from
+`fecti-votes` on dockermaster (restarted 13 s earlier). The log showed
+`scraped 28 projects in 13.9s` at 22:05:06, after which it answered 200.
+Cause: while the first scrape ran, other requests found no data and no
+refresh to start, so they got 503 at once. Fix: start the first scrape at
+boot and make requests wait (up to 40 s) for it. Local test: three requests
+0.5 s after start all got 200 after 13.8 s, with one scrape.

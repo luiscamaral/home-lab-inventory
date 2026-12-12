@@ -91,6 +91,7 @@ class Cache:
         self.error = None
         self.lock = threading.Lock()
         self.refreshing = False
+        self.ready = threading.Event()   # set after the first scrape attempt
 
     def age(self):
         return time.time() - self.data["collected_at"] if self.data else None
@@ -111,9 +112,20 @@ class Cache:
         finally:
             with self.lock:
                 self.refreshing = False
+            self.ready.set()
+
+    def warm(self):
+        """Start the first scrape at boot, so the first visitor does not wait."""
+        with self.lock:
+            if self.refreshing:
+                return
+            self.refreshing = True
+        threading.Thread(target=self._refresh, daemon=True).start()
 
     def get(self):
         """Return (data, prev, error). Blocks only when there is no data yet."""
+        if not self.ready.is_set():
+            self.ready.wait(timeout=40)  # first scrape still running
         with self.lock:
             stale = self.data is None or self.age() >= CACHE_SECONDS
             start = stale and not self.refreshing
@@ -346,4 +358,5 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     log(f"listening on :{PORT}, category {CATEGORY}, cache {CACHE_SECONDS}s")
+    CACHE.warm()
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
