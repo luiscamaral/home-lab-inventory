@@ -10,6 +10,10 @@ the seconds left until the data expires, so a page is never older than
 about CACHE_SECONDS plus one scrape.
 
 The /votar/ link on FECTI casts a vote. This app never requests it.
+The "Math" button opens that link in a new tab, so the visitor votes on
+FECTI itself, under FECTI's own rules. /live/<id> re-reads only that one
+project's count (cached LIVE_SECONDS), and the page shows "+1" only when
+the count went up.
 
 Python standard library only. Runs in the stock python:alpine image;
 Terraform passes this file in as a Compose config.
@@ -31,6 +35,10 @@ CATEGORY = int(os.environ.get("FECTI_CATEGORY", "15"))
 CACHE_SECONDS = int(os.environ.get("CACHE_SECONDS", "30"))
 PORT = int(os.environ.get("PORT", "8080"))
 WORKERS = int(os.environ.get("FETCH_WORKERS", "6"))
+VOTE_PROJECT = int(os.environ.get("VOTE_PROJECT", "3440"))
+VOTE_LABEL = os.environ.get("VOTE_LABEL", "Math")
+VOTE_URL = os.environ.get("VOTE_URL", f"{BASE}/votar/{VOTE_PROJECT}")
+LIVE_SECONDS = float(os.environ.get("LIVE_SECONDS", "3"))
 UA = "fecti-votes/1.0 (+https://fecti.cf.lcamaral.com)"
 
 LINK_RE = re.compile(r'<h2><a href="(%s/trabalho/(\d+))">' % re.escape(BASE))
@@ -123,10 +131,33 @@ class Cache:
 
 CACHE = Cache()
 
+
+class Live:
+    """Fresh vote count of the one VOTE_PROJECT, shared by all visitors.
+
+    At most one FECTI request per LIVE_SECONDS per app copy, however many
+    visitors poll.
+    """
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.value = None
+        self.at = 0.0
+
+    def get(self):
+        with self.lock:
+            if self.value is None or time.time() - self.at >= LIVE_SECONDS:
+                row = project((str(VOTE_PROJECT), f"{BASE}/trabalho/{VOTE_PROJECT}"))
+                self.value, self.at = row["votes"], time.time()
+            return self.value
+
+
+LIVE = Live()
+
 PAGE = """<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="refresh" content="{refresh}">
+<noscript><meta http-equiv="refresh" content="{refresh}"></noscript>
 <title>FECTI 2026 · Votos</title>
 <style>
 :root {{ color-scheme: light dark; --accent: #e0245e; }}
@@ -144,6 +175,18 @@ a {{ color: inherit; text-decoration: none; }} a:hover {{ text-decoration: under
 .bar {{ height: 4px; background: var(--accent); opacity: .6; border-radius: 2px; margin-top: 4px; }}
 .up {{ color: #1a8f3a; font-weight: 600; }} .down {{ color: #c33; font-weight: 600; }}
 footer {{ margin-top: 1.5rem; font-size: .85rem; color: #888; }}
+.vote {{ position: relative; display: inline-flex; align-items: center; gap: .4rem; margin-left: .5rem;
+  padding: .15rem .6rem .15rem .35rem; border-radius: 999px; background: #1a8f3a; color: #fff;
+  font-size: .8rem; font-weight: 700; vertical-align: middle; text-decoration: none; }}
+.vote:hover {{ background: #157a31; text-decoration: none; }}
+.vote .glyph {{ display: inline-grid; place-items: center; width: 1.3em; height: 1.3em; border-radius: 50%;
+  background: #fff; color: #1a8f3a; font-size: .95em; line-height: 1; }}
+.vote.checking {{ opacity: .75; }}
+.plus1 {{ position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%);
+  color: #1a8f3a; font-weight: 800; font-size: 1.3rem; pointer-events: none;
+  animation: plus1 2.1s steps(8, end) forwards; }}
+@keyframes plus1 {{ from {{ transform: translate(-50%, 0); opacity: 1; }}
+  to {{ transform: translate(-50%, -2.6rem); opacity: 0; }} }}
 </style></head><body>
 <h1>FECTI 2026 · {category_name}</h1>
 <div class="meta">{count} projetos · <b>{total}</b> votos · dados de <time datetime="{iso}">{when}</time> (UTC)</div>
@@ -154,7 +197,70 @@ footer {{ margin-top: 1.5rem; font-size: .85rem; color: #888; }}
 <footer>Atualiza a cada {cache}s. Δ = mudança desde a leitura anterior.
 Fonte: <a href="{source}" target="_blank" rel="noopener">fecti.cecierj.edu.br</a> ·
 <a href="/votes.json">JSON</a></footer>
+<script>
+const CFG = {cfg};
+{script}
+</script>
 </body></html>
+"""
+
+
+SCRIPT = r"""
+// Reload every CFG.refresh s, but never while a vote check is running.
+let checking = false;
+let baseline = null;
+function scheduleReload() {
+  setTimeout(() => { if (checking) scheduleReload(); else location.reload(); }, CFG.refresh * 1000);
+}
+scheduleReload();
+
+async function liveVotes() {
+  const r = await fetch("/live/" + CFG.project, {cache: "no-store"});
+  if (!r.ok) throw new Error("live " + r.status);
+  return (await r.json()).votes;
+}
+async function refreshBaseline() {
+  if (checking) return;
+  try { baseline = await liveVotes(); } catch (e) {}
+}
+refreshBaseline();
+setInterval(refreshBaseline, 10000);
+
+function plusOne(btn) {
+  const s = document.createElement("span");
+  s.className = "plus1";
+  s.textContent = "+1";
+  s.addEventListener("animationend", () => s.remove());
+  btn.appendChild(s);
+}
+
+// The link itself opens FECTI's vote page in a new tab (target=_blank).
+// Here we only watch the count and play +1 when it really went up.
+document.querySelectorAll("a.vote").forEach((btn) => {
+  btn.addEventListener("click", async () => {
+    if (checking) return;
+    checking = true;
+    btn.classList.add("checking");
+    const start = baseline;
+    try {
+      for (let i = 0; i < 10; i++) {
+        await new Promise((ok) => setTimeout(ok, 2000));
+        let v;
+        try { v = await liveVotes(); } catch (e) { continue; }
+        if (start !== null && v > start) {
+          baseline = v;
+          const cell = document.querySelector('[data-votes="' + CFG.project + '"]');
+          if (cell) cell.textContent = v;
+          plusOne(btn);
+          return;
+        }
+      }
+    } finally {
+      checking = false;
+      btn.classList.remove("checking");
+    }
+  });
+});
 """
 
 
@@ -167,10 +273,16 @@ def render(data, prev, error):
         d = v - prev[r["id"]] if r["id"] in prev else 0
         delta = (f'<span class="up">+{d}</span>' if d > 0 else
                  f'<span class="down">{d}</span>' if d < 0 else "")
+        vote = ""
+        if r["id"] == VOTE_PROJECT:
+            vote = (f' <a class="vote" href="{html.escape(VOTE_URL)}" target="_blank" rel="noopener" '
+                    f'title="Votar neste projeto (abre a FECTI numa nova aba)">'
+                    f'<span class="glyph">∑</span>{html.escape(VOTE_LABEL)}</a>')
         out.append(
-            f'<tr><td class="n r">{n}</td><td class="n v">{v}</td><td class="n">{delta}</td>'
+            f'<tr><td class="n r">{n}</td><td class="n v" data-votes="{r["id"]}">{v}</td>'
+            f'<td class="n">{delta}</td>'
             f'<td><a href="{html.escape(r["url"])}" target="_blank" rel="noopener">'
-            f'{html.escape(r["name"])}</a>'
+            f'{html.escape(r["name"])}</a>{vote}'
             f'<div class="bar" style="width:{100 * v / top:.1f}%"></div></td></tr>')
     ts = datetime.fromtimestamp(data["collected_at"], timezone.utc)
     return PAGE.format(
@@ -180,7 +292,9 @@ def render(data, prev, error):
         iso=ts.isoformat(timespec="seconds"), when=ts.strftime("%Y-%m-%d %H:%M:%S"),
         error=(f'<div class="err">Última leitura falhou ({html.escape(error)}). '
                f'Mostrando os dados anteriores.</div>' if error else ""),
-        rows="\n".join(out), source=f"{BASE}/categoria/{CATEGORY}")
+        rows="\n".join(out), source=f"{BASE}/categoria/{CATEGORY}",
+        cfg=json.dumps({"project": VOTE_PROJECT, "refresh": CACHE_SECONDS}),
+        script=SCRIPT)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -202,6 +316,14 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split("?", 1)[0]
         if path == "/healthz":
             return self._send(200, "ok\n", "text/plain")
+        if path == f"/live/{VOTE_PROJECT}":
+            try:
+                votes = LIVE.get()
+            except Exception as e:
+                log(f"live read failed: {type(e).__name__}: {e}")
+                return self._send(502, '{"error": "fecti unavailable"}\n', "application/json")
+            return self._send(200, json.dumps({"id": VOTE_PROJECT, "votes": votes}) + "\n",
+                              "application/json")
         if path not in ("/", "/votes.json"):
             return self._send(404, "not found\n", "text/plain")
         data, prev, error = CACHE.get()

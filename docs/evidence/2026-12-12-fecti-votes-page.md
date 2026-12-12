@@ -201,3 +201,31 @@ Acceptance recorded above (21:39:54 UTC).
 - Drift: `main` defines `cloudflare_ruleset.cache_settings`, the zone does not
   have it. A plan of this root shows "1 to add" for it until the token gets
   the permission and the rule is applied.
+
+## "Math" vote button (21:50–22:00 UTC)
+
+User asked for a green "Math" button that calls `/votar/3440` in the
+background, stays on the page, and plays "+1" only on an HTTP 2xx.
+
+Read-only checks of FECTI (`GET /trabalho/3440`, no `/votar/` call):
+
+- The vote is a plain GET link. The only state is the `fecti_session` cookie
+  (HttpOnly, no SameSite attribute). No CAPTCHA, no form token.
+- No CORS headers, and `X-Frame-Options: SAMEORIGIN`. A browser on another
+  origin cannot read the status of a call to FECTI.
+
+So the 2xx gate is not possible from the browser. A server-side relay could see
+the status, but every click would become a vote from the homelab IP with no
+FECTI session. That likely bypasses FECTI's one-vote limit, so it was not built.
+User chose option A: open FECTI's vote link in a new tab, and play "+1" only
+when the count of 3440 went up.
+
+Tests against a fake local FECTI (no real vote cast), headless Chrome:
+
+- Vote counted: new tab opened on `/votar/3440`, page stayed. "+1" shown,
+  colour `rgb(26, 143, 58)`, weight 800, `2.1s steps(8)`, removed after the
+  animation. Count cell 259 to 260.
+- Vote not counted: no "+1", count unchanged.
+- `/live/3440` returns the count. `/live/<other id>` returns 404.
+
+Cache rule retry at 21:49 UTC from `ed0d970`: still `403 Authentication error`.
