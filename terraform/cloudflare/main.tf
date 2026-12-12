@@ -100,16 +100,6 @@ resource "cloudflare_dns_record" "grafana_cf_tunnel" {
   ttl     = 1
 }
 
-# FECTI vote board: fecti.cf.lcamaral.com -> tunnel (public page, cached 30 s)
-resource "cloudflare_dns_record" "fecti_cf_tunnel" {
-  zone_id = cloudflare_zone.lcamaral_com.id
-  type    = "CNAME"
-  name    = "fecti.cf.lcamaral.com"
-  content = "${cloudflare_zero_trust_tunnel_cloudflared.bologna.id}.cfargotunnel.com"
-  proxied = true
-  ttl     = 1
-}
-
 # Tunnel CNAME: bologna.lcamaral.com -> tunnel (legacy)
 resource "cloudflare_dns_record" "bologna_tunnel" {
   zone_id = cloudflare_zone.lcamaral_com.id
@@ -213,13 +203,6 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "bologna" {
         }
       },
       {
-        hostname = "fecti.cf.lcamaral.com"
-        service  = "https://nginx-rproxy:443"
-        origin_request = {
-          no_tls_verify = true
-        }
-      },
-      {
         hostname = "bologna.lcamaral.com"
         service  = "https://nginx-rproxy:443"
         origin_request = {
@@ -231,38 +214,4 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "bologna" {
       }
     ]
   }
-}
-
-# ──────────────────────────────────────────────
-# Cache rules (zone phase http_request_cache_settings)
-# ──────────────────────────────────────────────
-# Free plan does not cache HTML by default. This marks fecti.cf as
-# cacheable and keeps the origin's Cache-Control (the app sends
-# max-age/s-maxage of 1..30 s), so the edge refreshes at most every 30 s.
-# A zone can have only one ruleset per phase: add later cache rules here.
-resource "cloudflare_ruleset" "cache_settings" {
-  zone_id     = cloudflare_zone.lcamaral_com.id
-  name        = "cache settings"
-  description = "Managed by terraform/cloudflare"
-  kind        = "zone"
-  phase       = "http_request_cache_settings"
-
-  rules = [
-    {
-      ref         = "fecti_votes_30s"
-      description = "fecti.cf: cache HTML, honour origin Cache-Control (30 s)"
-      expression  = "(http.host eq \"fecti.cf.lcamaral.com\")"
-      action      = "set_cache_settings"
-      enabled     = true
-      action_parameters = {
-        cache = true
-        edge_ttl = {
-          mode = "respect_origin"
-        }
-        browser_ttl = {
-          mode = "respect_origin"
-        }
-      }
-    }
-  ]
 }

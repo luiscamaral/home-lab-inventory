@@ -38,13 +38,11 @@ vhost whose `server_name` matches the `.cf` name. See
 | DNS CNAME | `minio_cf_tunnel` | `minio.cf.lcamaral.com` -> tunnel (MinIO console) |
 | DNS CNAME | `registry_cf_tunnel` | `registry.cf.lcamaral.com` -> tunnel (legacy registry:2) |
 | DNS CNAME | `grafana_cf_tunnel` | `grafana.cf.lcamaral.com` -> tunnel (Grafana `root_url`) |
-| DNS CNAME | `fecti_cf_tunnel` | `fecti.cf.lcamaral.com` -> tunnel (FECTI vote board) |
 | DNS CNAME | `bologna_tunnel` | `bologna.lcamaral.com` -> tunnel (legacy) |
 | DNS CNAME | `root` | `lcamaral.com` -> DreamHost |
 | DNS CNAME | `www` | `www.lcamaral.com` -> DreamHost |
 | Tunnel | `bologna` | Cloudflare Tunnel to `nginx-rproxy:443` |
 | Tunnel Config | `bologna` | Ingress rules (remote-managed) |
-| Ruleset | `cache_settings` | Zone cache rules (`http_request_cache_settings`). One per zone: add new cache rules here |
 
 ### DreamHost
 
@@ -67,7 +65,6 @@ Every ingress entry routes to `https://nginx-rproxy:443` with `no_tls_verify`
 | `portainer.cf.lcamaral.com` | `portainer.d.lcamaral.com.conf` (extra `server_name`) |
 | `s3.cf.lcamaral.com`, `minio.cf.lcamaral.com` | `s3.d.lcamaral.com.conf` (extra `server_name`) |
 | `grafana.cf.lcamaral.com` | `grafana.d.lcamaral.com.conf` (extra `server_name`) |
-| `fecti.cf.lcamaral.com` | `fecti.cf.lcamaral.com.conf` (upstream `fecti-votes` on the `rproxy` network) |
 | `bologna.cf.lcamaral.com`, `bologna.lcamaral.com` | default server |
 
 ## Adding a public hostname

@@ -5,7 +5,7 @@ Page with the project votes of FECTI 2026, category 15
 
 | URL | Who | Path |
 |---|---|---|
-| <https://fecti.cf.lcamaral.com> | Anyone | Cloudflare edge (cached 30 s), tunnel `bologna`, rproxy |
+| <https://fecti.cf.lcamaral.com> (pending the Cloudflare PR) | Anyone | Cloudflare edge (cached 30 s), tunnel `bologna`, rproxy |
 | <https://fecti.d.lcamaral.com> | LAN only | pihole multi-A to the three rproxies |
 
 ## How it works

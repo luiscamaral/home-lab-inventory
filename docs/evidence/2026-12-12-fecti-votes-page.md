@@ -91,6 +91,15 @@ User, 2026-12-12 (exact words): "Can you make it work from my local network also
   `04-d-lcamaral-com.conf` would update. It also shows unrelated pfSense drift:
   `+ postfix-relay.d.lcamaral.com -> 192.168.59.14`. Apply with `--no-pfsense`.
 
+## Split (21:20 UTC)
+
+User, 2026-12-12 (exact words): "Please deploy and make it available asap"
+
+This does not name the three Cloudflare resources, so it does not meet the
+golden rule. The Cloudflare changes moved to a separate PR that waits for
+named acceptance. This PR deploys only the app, the rproxy vhost and the
+LAN name `fecti.d.lcamaral.com`. None of them is a cloud resource.
+
 ## Not checked
 
 - Cloudflare edge caching behaviour (needs the apply).
