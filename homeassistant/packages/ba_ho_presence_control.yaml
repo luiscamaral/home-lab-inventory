@@ -1,0 +1,456 @@
+# =============================================================================
+# BA-HO Presence Control Bundle
+# Managed in git: homeassistant/packages/ba_ho_presence_control.yaml (inventory repo).
+# Applied with scripts/sync-homeassistant.py. Do not edit the live copy on HA.
+# Controls presence-based lighting for Home Office
+# LCMA 2025 (v2 — 4-state machine)
+# =============================================================================
+# This package provides:
+# - 4-state presence mode (input_select, single source of truth)
+# - Auto-disable timer with variable duration per mode
+# - Status sensor for dashboard display
+# - Consolidated automations for presence control
+#
+# Modes:
+#   Active        → auto-on + auto-off, no timer
+#   Paused 1h     → auto-off only, 1h timer
+#   Paused 8h     → auto-off only, 8h timer
+#   Disabled 8h   → neither auto-on nor auto-off, 8h timer
+#
+# Mode transitions:
+#   - Kiosk tile tap   → script.ba_ho_presence_mode_cycle (forward, wrap to Active)
+#   - All Off button   → Paused 1h
+#   - Timer expires    → Active
+#   - Manual lights ON → Active (cancels timer via apply automation)
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Input Select - 4-state presence mode (source of truth)
+# -----------------------------------------------------------------------------
+input_select:
+  ba_ho_presence_mode:
+    name: BA-HO Presence Mode
+    options:
+      - Active
+      - Paused 1h
+      - Paused 8h
+      - Disabled 8h
+    initial: Active
+    icon: mdi:motion-sensor
+
+# -----------------------------------------------------------------------------
+# Input Boolean - Enable/Disable Toggle + Restore Guards + Snapshot Flag
+# Note: ba_ho_presence_enabled is kept in sync with mode via the apply
+#       automation, for backward compat with btn1 toggle automations.
+# -----------------------------------------------------------------------------
+input_boolean:
+  ba_ho_presence_enabled:
+    name: BA-HO Presence Enabled
+    icon: mdi:motion-sensor
+
+  ba_ho_presence_restoring:
+    name: BA-HO Presence Restoring
+    icon: mdi:restore
+
+  ba_ho_snapshot_available:
+    name: BA-HO Snapshot Available
+    icon: mdi:content-save-outline
+
+# -----------------------------------------------------------------------------
+# Input Number - Inactivity Timeout
+# -----------------------------------------------------------------------------
+input_number:
+  ba_ho_inactivity_timeout:
+    name: BA-HO Inactivity Timeout (min)
+    min: 0
+    max: 120
+    step: 5
+    unit_of_measurement: min
+    icon: mdi:timer-cog-outline
+    mode: slider
+
+# -----------------------------------------------------------------------------
+# Timer - variable duration (set by mode_apply automation)
+# -----------------------------------------------------------------------------
+timer:
+  ba_ho_presence_disable:
+    name: BA-HO Presence Disable Timer
+    duration: "01:00:00"
+    icon: mdi:timer-outline
+    restore: true
+
+# -----------------------------------------------------------------------------
+# Template Sensor - Combined Status Display (reflects mode + timer)
+# -----------------------------------------------------------------------------
+template:
+  - sensor:
+      - name: "BA-HO Presence Control Status"
+        unique_id: ba_ho_presence_control_status
+        icon: >-
+          {% set m = states('input_select.ba_ho_presence_mode') %}
+          {% if m == 'Active' %}
+            mdi:motion-sensor
+          {% elif is_state('timer.ba_ho_presence_disable', 'active') %}
+            mdi:timer-sand
+          {% else %}
+            mdi:motion-sensor-off
+          {% endif %}
+        state: >-
+          {% set m = states('input_select.ba_ho_presence_mode') %}
+          {% if m == 'Active' %}
+            Active
+          {% elif is_state('timer.ba_ho_presence_disable', 'active') %}
+            {{ m }} ({{ state_attr('timer.ba_ho_presence_disable', 'remaining') | regex_replace('^0:', '') }})
+          {% else %}
+            {{ m }}
+          {% endif %}
+
+# -----------------------------------------------------------------------------
+# Script - Cycle presence mode forward (wrap-around)
+# Used by the kiosk Presence Control tile tap_action.
+# -----------------------------------------------------------------------------
+script:
+  ba_ho_presence_mode_cycle:
+    alias: BA-HO Presence Mode Cycle
+    description: Cycle forward (Active → Paused 1h → Paused 8h → Disabled 8h → Active)
+    sequence:
+      - action: input_select.select_next
+        target:
+          entity_id: input_select.ba_ho_presence_mode
+        data:
+          cycle: true
+    mode: restart
+
+# -----------------------------------------------------------------------------
+# Automations
+# -----------------------------------------------------------------------------
+automation:
+  # ---------------------------------------------------------------------------
+  # Mode apply — the "brain" of the state machine.
+  # Reacts to input_select changes and applies the corresponding runtime state:
+  # - Timer duration (cancel for Active, 1h / 8h / 8h for the others)
+  # - Keeps input_boolean.ba_ho_presence_enabled in sync for backward compat
+  # ---------------------------------------------------------------------------
+  - id: ba_ho_presence_mode_apply
+    alias: BA-HO Presence Mode - Apply
+    description: Applies runtime state (timer + enabled flag) when mode changes
+    triggers:
+      - entity_id: input_select.ba_ho_presence_mode
+        trigger: state
+    conditions: []
+    actions:
+      - choose:
+          - conditions:
+              - condition: template
+                value_template: "{{ trigger.to_state.state == 'Active' }}"
+            sequence:
+              - action: timer.cancel
+                target:
+                  entity_id: timer.ba_ho_presence_disable
+              - action: input_boolean.turn_on
+                target:
+                  entity_id: input_boolean.ba_ho_presence_enabled
+          - conditions:
+              - condition: template
+                value_template: "{{ trigger.to_state.state == 'Paused 1h' }}"
+            sequence:
+              - action: input_boolean.turn_off
+                target:
+                  entity_id: input_boolean.ba_ho_presence_enabled
+              - action: timer.start
+                target:
+                  entity_id: timer.ba_ho_presence_disable
+                data:
+                  duration: "01:00:00"
+          - conditions:
+              - condition: template
+                value_template: "{{ trigger.to_state.state == 'Paused 8h' }}"
+            sequence:
+              - action: input_boolean.turn_off
+                target:
+                  entity_id: input_boolean.ba_ho_presence_enabled
+              - action: timer.start
+                target:
+                  entity_id: timer.ba_ho_presence_disable
+                data:
+                  duration: "08:00:00"
+          - conditions:
+              - condition: template
+                value_template: "{{ trigger.to_state.state == 'Disabled 8h' }}"
+            sequence:
+              - action: input_boolean.turn_off
+                target:
+                  entity_id: input_boolean.ba_ho_presence_enabled
+              - action: timer.start
+                target:
+                  entity_id: timer.ba_ho_presence_disable
+                data:
+                  duration: "08:00:00"
+    mode: restart
+
+  # ---------------------------------------------------------------------------
+  # Manual lights ON while in non-Active mode → pop back to Active
+  # (mode_apply then cancels the timer). The ba_ho_presence_lights_on
+  # automation itself can't fire in non-Active modes, so a lights-on
+  # transition in Paused/Disabled must be a manual action.
+  # ---------------------------------------------------------------------------
+  - id: ba_ho_presence_mode_reset_on_lights_on
+    alias: BA-HO Presence Mode - Reset on Manual Lights ON
+    description: Manual lights-on pops mode back to Active and cancels timer
+    triggers:
+      - entity_id: group.ba_ho_lights
+        from: "off"
+        to: "on"
+        trigger: state
+    conditions:
+      - condition: template
+        value_template: "{{ states('input_select.ba_ho_presence_mode') != 'Active' }}"
+    actions:
+      - action: input_select.select_option
+        target:
+          entity_id: input_select.ba_ho_presence_mode
+        data:
+          option: Active
+    mode: single
+
+  # ---------------------------------------------------------------------------
+  # Presence detected - turn on lights (only in Active mode)
+  # Uses verified script for retry logic
+  # ---------------------------------------------------------------------------
+  - id: ba_ho_presence_lights_on
+    alias: BA-HO Presence Lights ON
+    description: Turn on Home Office lights when presence detected (Active mode only)
+    triggers:
+      - entity_id: group.ba_ho_presence
+        from:
+          - "off"
+          - "not_home"
+        to: "on"
+        trigger: state
+    conditions:
+      - condition: state
+        entity_id: input_select.ba_ho_presence_mode
+        state: Active
+      - condition: state
+        entity_id: group.ba_ho_lights
+        state: "off"
+      # Guard: skip a Z2M reconnect cycle. If a sensor became unavailable in the
+      # last 5 min, do nothing. A sensor that died earlier must not block the room.
+      # On 2026-12-14 Ball-1 died and blocked every lights-on for over a day.
+      - condition: template
+        value_template: >-
+          {{ expand('group.ba_ho_presence')
+             | selectattr('state', 'eq', 'unavailable')
+             | selectattr('last_changed', 'gt', now() - timedelta(minutes=5))
+             | list | count == 0 }}
+    actions:
+      - action: script.ba_ho_restore_user_config
+    mode: single
+
+  # ---------------------------------------------------------------------------
+  # No presence for 10 min - turn off lights
+  # Fires in all modes EXCEPT "Disabled 8h" (which fully disables auto-off).
+  # ---------------------------------------------------------------------------
+  - id: ba_ho_presence_lights_off
+    alias: BA-HO Presence Lights OFF
+    description: Turn off Home Office lights after 10 minutes of no presence
+    triggers:
+      - entity_id: group.ba_ho_presence
+        from: "on"
+        to: "off"
+        for:
+          minutes: 10
+        trigger: state
+    conditions:
+      - condition: template
+        value_template: "{{ states('input_select.ba_ho_presence_mode') != 'Disabled 8h' }}"
+      # Guard: skip a Z2M reconnect cycle (same rule as lights ON). A long-dead sensor
+      # must not block auto-off.
+      - condition: template
+        value_template: >-
+          {{ expand('group.ba_ho_presence')
+             | selectattr('state', 'eq', 'unavailable')
+             | selectattr('last_changed', 'gt', now() - timedelta(minutes=5))
+             | list | count == 0 }}
+    actions:
+      - action: script.turn_on
+        target:
+          entity_id: script.ba_ho_all_off_verified
+    mode: single
+
+  # ---------------------------------------------------------------------------
+  # All Off button - set mode to "Paused 1h"
+  # Triggered by Button 4 on either switch. mode_apply starts the 1h timer.
+  # ---------------------------------------------------------------------------
+  - id: ba_ho_presence_control_disable
+    alias: BA-HO Presence Control - Disable (All Off)
+    description: When All Off button pressed, go to Paused 1h mode
+    triggers:
+      - topic: zigbee2mqtt/BA-HO-Switch-MainDoor/action
+        payload: "4_single"
+        trigger: mqtt
+      - topic: zigbee2mqtt/BA-HO-Switch-Central-Workbench/action
+        payload: "4_single"
+        trigger: mqtt
+    conditions: []
+    actions:
+      - action: input_select.select_option
+        target:
+          entity_id: input_select.ba_ho_presence_mode
+        data:
+          option: Paused 1h
+    mode: single
+
+  # ---------------------------------------------------------------------------
+  # Timer finished - return to Active mode
+  # (mode_apply turns input_boolean back on, timer is already idle)
+  # ---------------------------------------------------------------------------
+  - id: ba_ho_presence_control_timer_finished
+    alias: BA-HO Presence Control - Timer Finished
+    description: Return to Active mode when the disable timer expires
+    triggers:
+      - entity_id: timer.ba_ho_presence_disable
+        to: "idle"
+        from: "active"
+        trigger: state
+    conditions: []
+    actions:
+      - action: input_select.select_option
+        target:
+          entity_id: input_select.ba_ho_presence_mode
+        data:
+          option: Active
+    mode: single
+
+  # ---------------------------------------------------------------------------
+  # Capture user light config - snapshot after 5s debounce
+  # ---------------------------------------------------------------------------
+  - id: ba_ho_capture_user_config
+    alias: BA-HO Capture User Light Config
+    description: Snapshots light state after 5s debounce when user changes lights with presence active.
+    triggers:
+      # to: filter prevents triggering on unavailable transitions (Z2M reconnects)
+      - { entity_id: switch.ba_ho_toplight_north_l1, trigger: state, to: ["on", "off"] }
+      - { entity_id: switch.ba_ho_toplight_north_l2, trigger: state, to: ["on", "off"] }
+      - { entity_id: switch.ba_ho_toplight_south_l1, trigger: state, to: ["on", "off"] }
+      - { entity_id: switch.ba_ho_toplight_south_l2, trigger: state, to: ["on", "off"] }
+      - { entity_id: switch.ba_ho_globelight, trigger: state, to: ["on", "off"] }
+      - { entity_id: switch.ba_ho_workbench1_light, trigger: state, to: ["on", "off"] }
+      - { entity_id: switch.ba_ho_workbench_2, trigger: state, to: ["on", "off"] }
+      - { entity_id: switch.ba_ho_edisonlamp, trigger: state, to: ["on", "off"] }
+      - { entity_id: switch.ba_ho_tablelight_printer1, trigger: state, to: ["on", "off"] }
+      - { entity_id: switch.ba_ho_whiteboard, trigger: state, to: ["on", "off"] }
+      - { entity_id: switch.smart_plug_mini_2, trigger: state, to: ["on", "off"] }
+      - { entity_id: switch.smart_plug_mini_3, trigger: state, to: ["on", "off"] }
+      - { entity_id: light.ba_ho_ceilinglight_rgbcw, trigger: state, to: ["on", "off"] }
+      # Attribute triggers don't transition through unavailable — no to: filter needed
+      - { entity_id: light.ba_ho_ceilinglight_rgbcw, trigger: state, attribute: brightness }
+      - { entity_id: light.ba_ho_ceilinglight_rgbcw, trigger: state, attribute: hs_color }
+    conditions:
+      - { condition: state, entity_id: group.ba_ho_presence, state: "on" }
+      - { condition: state, entity_id: group.ba_ho_lights, state: "on" }
+      - { condition: state, entity_id: input_boolean.ba_ho_presence_restoring, state: "off" }
+    actions:
+      - delay: { seconds: 5 }
+      # Re-check after delay — abort if state changed during debounce
+      - condition: state
+        entity_id: group.ba_ho_presence
+        state: "on"
+      - condition: state
+        entity_id: group.ba_ho_lights
+        state: "on"
+      - condition: state
+        entity_id: input_boolean.ba_ho_presence_restoring
+        state: "off"
+      - action: scene.create
+        data:
+          scene_id: ba_ho_user_snapshot
+          snapshot_entities:
+            - switch.ba_ho_toplight_north_l1
+            - switch.ba_ho_toplight_north_l2
+            - switch.ba_ho_toplight_south_l1
+            - switch.ba_ho_toplight_south_l2
+            - switch.ba_ho_globelight
+            - switch.ba_ho_workbench1_light
+            - switch.ba_ho_workbench_2
+            - switch.ba_ho_edisonlamp
+            - switch.ba_ho_tablelight_printer1
+            - switch.ba_ho_whiteboard
+            - switch.smart_plug_mini_2
+            - switch.smart_plug_mini_3
+            - light.ba_ho_ceilinglight_rgbcw
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.ba_ho_snapshot_available
+    mode: restart
+
+  # ---------------------------------------------------------------------------
+  # Inactivity reset - restore default after N minutes of no changes
+  # ---------------------------------------------------------------------------
+  - id: ba_ho_inactivity_reset
+    alias: BA-HO Inactivity Reset
+    description: >-
+      Resets lights to default scene after N minutes of no user changes while
+      present. Set input_number.ba_ho_inactivity_timeout to 0 to disable.
+    triggers:
+      - entity_id:
+          - switch.ba_ho_toplight_north_l1
+          - switch.ba_ho_toplight_north_l2
+          - switch.ba_ho_toplight_south_l1
+          - switch.ba_ho_toplight_south_l2
+          - switch.ba_ho_globelight
+          - switch.ba_ho_workbench1_light
+          - switch.ba_ho_workbench_2
+          - switch.ba_ho_edisonlamp
+          - switch.ba_ho_tablelight_printer1
+          - switch.ba_ho_whiteboard
+          - switch.smart_plug_mini_2
+          - switch.smart_plug_mini_3
+          - light.ba_ho_ceilinglight_rgbcw
+        trigger: state
+        to:
+          - "on"
+          - "off"
+    conditions:
+      - condition: template
+        value_template: "{{ states('input_number.ba_ho_inactivity_timeout') | float(0) > 0 }}"
+      - { condition: state, entity_id: group.ba_ho_presence, state: "on" }
+      - { condition: state, entity_id: group.ba_ho_lights, state: "on" }
+      - { condition: state, entity_id: input_boolean.ba_ho_presence_restoring, state: "off" }
+    actions:
+      - delay:
+          minutes: "{{ states('input_number.ba_ho_inactivity_timeout') | int(30) }}"
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.ba_ho_presence_restoring
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.ba_ho_snapshot_available
+      - action: script.turn_on
+        target:
+          entity_id: script.ba_ho_lights_on_verified
+      - delay: { seconds: 5 }
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.ba_ho_presence_restoring
+    mode: restart
+
+  # ---------------------------------------------------------------------------
+  # Clear stale snapshot flag on HA start
+  # Dynamic scenes (scene.create) don't survive restarts, but input_boolean
+  # state is restored. This prevents the restore script from trying to
+  # activate a non-existent snapshot scene.
+  # ---------------------------------------------------------------------------
+  - id: ba_ho_clear_snapshot_on_start
+    alias: BA-HO Clear Snapshot on HA Start
+    description: Dynamic scenes don't survive restarts — clear the flag so restore falls back to default scene
+    triggers:
+      - platform: homeassistant
+        event: start
+    actions:
+      - action: input_boolean.turn_off
+        target:
+          entity_id:
+            - input_boolean.ba_ho_snapshot_available
+            - input_boolean.ba_ho_presence_restoring
+    mode: single

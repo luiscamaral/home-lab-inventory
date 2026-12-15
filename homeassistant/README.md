@@ -9,6 +9,7 @@ Zigbee2MQTT (add-on `45df7312_zigbee2mqtt`) talks to the SLZB-06P10 coordinator 
 | File | Live target | Apply with |
 | --- | --- | --- |
 | `packages/zigbee2mqtt_watchdog.yaml` | `/config/packages/zigbee2mqtt_watchdog.yaml` | `scripts/sync-homeassistant.py --only packages --apply` |
+| `packages/ba_ho_presence_control.yaml` | `/config/packages/ba_ho_presence_control.yaml` | `scripts/sync-homeassistant.py --only packages --apply` |
 | `backup.yml` | HA backup settings (backup targets) | `scripts/sync-homeassistant.py --only backup --apply` |
 | `zigbee2mqtt-cleanup.yml` | Stale Zigbee2MQTT devices and MQTT discovery topics | `scripts/sync-homeassistant.py --only cleanup --apply` |
 | `slzb-06p10.yml` | SLZB firmware update settings | `scripts/sync-slzb-settings.py --apply` |
@@ -26,6 +27,14 @@ Core API calls use the Supervisor token of the Advanced SSH add-on. The token st
   It waits at least 10 minutes between restarts.
 - After 25 minutes it sends one notification and stops.
 - It never resets the SLZB radio. On 2026-12-04 a radio reset every 6 minutes blocked recovery.
+
+## BA-HO presence lights
+
+`group.ba_ho_presence` (door, workbench-2 and ball-1 sensors) turns the Home Office lights on and off.
+Both automations skip a Zigbee2MQTT reconnect: if any group sensor became `unavailable` in the last 5 minutes,
+they do nothing. A sensor that died earlier does not block them. Before 2026-12-15 the lights-on guard needed all
+three sensors to be available, so one dead sensor blocked the room. See
+`docs/operations/evidence/2026-12-15-ba-ho-presence-lights-on.md`.
 
 ## Backups
 
