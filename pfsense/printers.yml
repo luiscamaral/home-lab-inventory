@@ -9,17 +9,22 @@
 # broadcasts, and DNS/NTP to pfSense (192.168.4.1 is inside 192.168.0.0/16).
 # HOME has no IPv6 address (checked 2026-12-16), so the rule is IPv4 only.
 #
-# Every printer must hold a DHCP reservation in pfsense/dhcp-static-mappings.yml.
-# A printer on a dynamic lease can change address and drop out of this list.
+# Printers live in one reserved range on HOME. The alias holds the whole range, spare slots included,
+# so a new printer is blocked as soon as it gets a reservation in the range.
+# Each printer must hold a DHCP reservation in pfsense/dhcp-static-mappings.yml with an address in `range`.
+# Keep every other device out of the range.
 # Evidence: docs/network/evidence/2026-12-16-printers-block-internet.md
 
 printers:
   alias: DEV_Printers
-  descr: Network printers (no internet)
-  addresses:
-    - {ip: 192.168.0.33, note: Epson XP-830 EPSON81FA9E}
-    - {ip: 192.168.0.39, note: HP OfficeJet Pro 7740 HPBB149C}
-    - {ip: 192.168.0.75, note: Epson ET-2800 EPSONC58781}
+  descr: Network printers (no internet), range 192.168.0.90-94
+  range: {first: 192.168.0.90, last: 192.168.0.94}
+  slots:                        # one entry per address in the range, in order
+    - {ip: 192.168.0.90, note: Epson XP-830 EPSON81FA9E}
+    - {ip: 192.168.0.91, note: HP OfficeJet Pro 7740 HPBB149C}
+    - {ip: 192.168.0.92, note: Epson ET-2800 EPSONC58781}
+    - {ip: 192.168.0.93, note: spare printer slot}
+    - {ip: 192.168.0.94, note: spare printer slot}
 
 local_destinations:
   alias: NET_Printers_LocalDst

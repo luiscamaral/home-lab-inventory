@@ -109,7 +109,10 @@ def b64(data):
 def desired():
     data = yaml.safe_load(SOURCE.read_text())
     p, d, r = data["printers"], data["local_destinations"], data["rule"]
-    ips = [str(ipaddress.IPv4Address(a["ip"])) for a in p["addresses"]]
+    first, last = (ipaddress.IPv4Address(p["range"][k]) for k in ("first", "last"))
+    ips = [str(first + i) for i in range(int(last) - int(first) + 1)]
+    if [str(ipaddress.IPv4Address(s["ip"])) for s in p["slots"]] != ips:
+        raise ValueError(f"printers.slots must list every address of the range {first}-{last}, in order")
     nets = [str(ipaddress.IPv4Network(n["net"])) for n in d["networks"]]
     for ip in ips:
         if not any(ipaddress.IPv4Address(ip) in ipaddress.IPv4Network(n) for n in nets):
@@ -126,7 +129,7 @@ def desired():
         "who": WHO,
         "aliases": [
             {"name": p["alias"], "type": "host", "address": " ".join(ips), "descr": p["descr"],
-             "detail": "||".join(a["note"] for a in p["addresses"])},
+             "detail": "||".join(s["note"] for s in p["slots"])},
             {"name": d["alias"], "type": "network", "address": " ".join(nets), "descr": d["descr"],
              "detail": "||".join(n["note"] for n in d["networks"])},
         ],
