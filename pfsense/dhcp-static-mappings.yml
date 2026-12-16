@@ -54,6 +54,14 @@ mappings:
     ipaddr: 192.168.0.39
     hostname: HPBB149C
     descr: "HP OfficeJet Pro 7740"
+  # Epson ET-2800, added 2026-12-16. It was on a dynamic lease (192.168.15.251).
+  # It advertises _ipp over Bonjour as "EPSON ET-2800 Series".
+  # Its address is in the DEV_Printers alias (pfsense/printers.yml), which blocks internet access.
+  - interface: opt2
+    mac: "64:c6:d2:c5:87:81"
+    ipaddr: 192.168.0.75
+    hostname: EPSONC58781
+    descr: "Epson ET-2800"
   # DJI RC2 drone controller, added 2026-08-17 by reusing the 192.168.0.23 slot
   # that previously held firetv-daviandre (00:71:47:59:4b:b7) -- that Fire TV
   # consequently has NO reservation any more and will take a pool address.
