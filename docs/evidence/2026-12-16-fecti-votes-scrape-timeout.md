@@ -139,3 +139,47 @@ The project pages are still fast (1.2–2.1 s). Only the category page is slow.
 
 - Whether FECTI is equally slow from outside the homelab network.
 - Whether the slowness will keep growing.
+
+## Fix, local test (2026-12-16 19:04–19:13 UTC, Mac, not the homelab)
+
+Changes in `terraform/portainer/stacks/fecti-votes/app.py`:
+
+- The category page is read only every `LIST_SECONDS` (900), with
+  `LIST_TIMEOUT` 90 s. If it fails, the last list is kept.
+- Each refresh reads only the project pages (`PAGE_TIMEOUT` 20 s).
+  A project page that fails keeps its last count.
+- After a failed refresh: wait 30, 60, 120 s, at most `BACKOFF_MAX` 300 s.
+- `/live`: one FECTI read at a time. Other callers get the last value.
+- `_send` ignores `BrokenPipeError` and `ConnectionResetError`.
+
+### Against the real FECTI (GET only, never `/votar/`)
+
+Python 3.14 on the Mac, `PORT=8099`, default settings.
+
+| Time (UTC) | Log line |
+|---|---|
+| 19:05:04 | `category page: 28 projects in 21.7s` |
+| 19:05:10 | `scraped 28 projects in 27.5s` (first load, first GET 200 in 24.6 s) |
+| 19:05:52 | `scraped 28 projects in 5.5s` |
+| 19:06:36 | `scraped 28 projects in 5.5s` |
+| 19:07:20 | `scraped 28 projects in 5.6s` |
+
+The old code fails on the 21.7 s category page. `/votes.json` after each
+refresh: age 6 s, `error: null`, 28 projects. Ten parallel `/live/3440` calls
+with an empty cache all returned 200 in 2.09 s, so they shared one read.
+
+### Against a fake FECTI (`/tmp/fecti-test/fake.py`, no real vote)
+
+Settings: `CACHE_SECONDS=5 LIST_SECONDS=15 LIST_TIMEOUT=6 PAGE_TIMEOUT=2`.
+
+| Test | Result |
+|---|---|
+| Category page 4 s (more than `PAGE_TIMEOUT`, less than `LIST_TIMEOUT`) | Loads. Category read twice in 25 s, project pages on each refresh |
+| Category page HTTP 500 after `LIST_SECONDS` | List kept, votes still update, warning shown |
+| One project page HTTP 500 | That count kept, the others update, warning `1 projeto(s) sem leitura nova` |
+| All pages HTTP 500, one request every 2 s for 100 s | 3 attempts only (log: next try in 30 s, 60 s, 120 s), old data served |
+| `/live` with a cached value, 10 parallel calls after it expired | 1 call 1.51 s (the read), 9 calls under 1 ms with the last value |
+| Client gives up after 0.3 s on `/live` (3 times) | 0 tracebacks in the log |
+| Cold start while FECTI returns 500 | 503 at once, no retry within 30 s. After FECTI was back, 200 |
+
+Not tested locally: the Compose deploy and the rproxy path. They are unchanged.

@@ -12,6 +12,15 @@ Page with the project votes of FECTI 2026, category 15
 
 - `app.py` reads the FECTI category page and the 28 project pages, and
   renders the HTML table on the server. Python standard library only.
+- The category page is slow. On 2026-12-16 it took 20.6–22.4 s. Its project
+  list does not change. So the app reads it only every 15 min
+  (`LIST_SECONDS`), with a 90 s timeout (`LIST_TIMEOUT`). If that read fails,
+  the app keeps the last list. Each refresh reads only the project pages,
+  6 at a time. Each takes about 1–2 s, with a 20 s timeout (`PAGE_TIMEOUT`).
+- A project page that fails keeps its last count, and the page shows a
+  warning. If the whole refresh fails, the app waits before it tries again.
+  The wait is 30, 60, then 120 s, and at most 300 s (`BACKOFF_MAX`).
+  See `docs/evidence/2026-12-16-fecti-votes-scrape-timeout.md`.
 - It keeps the data for 30 s. The first request after that gets the old page
   at once and starts one refresh in the background.
 - `Cache-Control: public, max-age=N, s-maxage=N` gives the seconds left until
@@ -32,6 +41,7 @@ Project 3440 (`VOTE_PROJECT`) has a green "∑ Math" button.
   because then every click would be a vote from one IP with no session.
 - Instead, the page polls `/live/3440` every 2 s for up to 20 s. That endpoint
   re-reads only project 3440's count, at most once per 3 s per app copy.
+  While one read runs, other callers get the last count at once.
 - A bold green "+1" rises and fades out (2.1 s, 8 steps) only when the count
   went up from the value seen before the click.
 - The page reloads itself every 30 s, but waits while a vote check runs.
