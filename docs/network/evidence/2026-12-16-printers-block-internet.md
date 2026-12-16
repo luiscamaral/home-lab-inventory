@@ -135,3 +135,54 @@ floating rule 1795580201: add (Block printers from the internet (DEV_Printers))
   The same holds for the XP-830 and HP queues listed above.
 - Whether the printers need any internet service. Epson Connect, HP ePrint and firmware updates stop working after
   the block. That is the intent of the request.
+
+## Apply (2026-12-16 19:40-19:50 UTC, from merged main `2fd1b43`, PR #270)
+
+The user approved the apply in the session ("Apply all. Approved!").
+pfSense logs use local time (UTC-7). The printers were rebooted about 19:36 UTC, before the apply,
+so they first took their old addresses again.
+
+### DHCP
+
+- `--apply` for the XP-830 wrote `192.168.0.90`. The readback then stopped the script, because the
+  description changed from what pfSense shows as `Livia's Printer` to `Livia&apos;s Printer`.
+  Cause: the reader compared raw CDATA, and the writer takes decoded text. The script did not retry.
+  The follow-up PR fixes the reader and restores the description.
+- `--activate` ran next (it was chained in the same command), so `.90` went live for the XP-830.
+- `--apply --only opt2 <mac>` for the HP and the ET-2800: both verified live (`.91`, `.92`). Then `--activate`.
+- `/var/dhcpd/etc/dhcpd.conf` holds 3 lines `fixed-address 192.168.0.9[0-2];`.
+
+`/var/log/dhcpd.log` (local time):
+
+```text
+12:45:32 DHCPACK on 192.168.0.92 to 64:c6:d2:c5:87:81
+12:46:41 DHCPNAK on 192.168.0.33 to 9c:ae:d3:81:fa:9e ... 12:47:03 DHCPACK on 192.168.0.90 to 9c:ae:d3:81:fa:9e
+12:47:40 DHCPNAK on 192.168.0.39 to b0:5c:da:bb:14:9d ... 12:47:40 DHCPACK on 192.168.0.91 to b0:5c:da:bb:14:9d
+```
+
+### Firewall
+
+`scripts/sync-pfsense-printers.py --apply`: aliases and rule written, `filter_configure` ran, the pf table
+`DEV_Printers` holds `.90`-`.94`, and 0 states were killed. A second plan run printed `No changes`.
+Loaded pf rule (`pfctl -sr`, line 154, after the IOC rules):
+
+```text
+block drop in log quick on ix0.10 inet from <DEV_Printers> to ! <NET_Printers_LocalDst> ... ridentifier 1795580201
+```
+
+The script's own "rule loaded" check was wrong in this run. ssh split the grep pattern
+`ridentifier 1795580201`, so it counted every rule. The line was checked by hand (above). The follow-up PR quotes it.
+
+### Result (19:48-19:50 UTC)
+
+- IPP `get-printer-attributes`: `.90` = EPSON XP-830 Series, `.91` = HP OfficeJet Pro 7740 series,
+  `.92` = EPSON ET-2800 Series.
+- Rule counters: 22 packets blocked, 0 states. pf state table: 0 states from `.90`-`.94`.
+- Blocked by rule `1795580201` (`/var/log/filter.log`): `.91` to `44.245.68.150` and `44.245.56.157` (5 each);
+  `.90` to `54.150.15.107`, `23.60.174.146`, `143.204.144.133`, `142.250.101.84` (3 each).
+  The ET-2800 had not tried to reach the internet yet.
+
+### Still open
+
+- This Mac's CUPS queues for the XP-830 and the HP still point at `.33` and `.39`.
+- `USER_Livia` still lists `.33` and `.39`.
