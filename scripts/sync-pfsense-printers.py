@@ -90,6 +90,7 @@ echo "written, filter_configure=", var_export($rv, true), PHP_EOL;
 
 
 def run(args, stdin=None, timeout=60, check=True):
+    # ssh joins args with spaces and the remote shell splits them again: quote any arg that has a space.
     result = subprocess.run([*ADMIN_SSH, *args], input=stdin, text=True, capture_output=True,
                             timeout=timeout, check=False)
     if check and result.returncode:
@@ -172,13 +173,13 @@ def verify(want):
     alias, tracker = want["aliases"][0]["name"], want["rule"]["tracker"]
     for _ in range(12):
         table = sorted(run(["pfctl", "-t", alias, "-T", "show"], check=False).split())
-        loaded = run(["grep", "-c", f"ridentifier {tracker}", "/tmp/rules.debug"], check=False)
+        loaded = run(["grep", "-c", f"'ridentifier {tracker}'", "/tmp/rules.debug"], check=False)
         if table == sorted(want["printers"]) and loaded not in ("", "0"):
             break
         time.sleep(5)
     else:
         raise RuntimeError(f"pf table {table} or rule ({loaded} lines) not as expected after 60 s. Do not retry.")
-    print(f"Verified: pf table {alias} = {table}; rule {tracker} loaded ({loaded} line).")
+    print(f"Verified: pf table {alias} = {table}; rule {tracker} loaded ({loaded} line in rules.debug).")
 
 
 def kill_states(want):
