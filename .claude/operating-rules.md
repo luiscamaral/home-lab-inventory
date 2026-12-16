@@ -103,6 +103,7 @@ Every change goes through a declarative source in the repo, then a tool applies 
 | pfSense firewall limits, system tunables, PHP memory | `pfsense/firewall-limits.yml`, `pfsense/system-tunables.yml` | `scripts/sync-pfsense-firewall-limits.py`, `scripts/sync-pfsense-system-tunables.py` |
 | pfSense REST API package (after every upgrade) | `pfsense/restapi.yml` | `scripts/sync-pfsense-restapi.py` |
 | pfSense DHCP reservations | `pfsense/dhcp-static-mappings.yml` | `scripts/sync-pfsense-dhcp-static-mappings.py` (PHP writer; see rule 9) |
+| pfSense printer internet block | `pfsense/printers.yml` | `scripts/sync-pfsense-printers.py` |
 | VM guest network (netplan) | `hosts/<vm>/etc/netplan/*.yaml` | `scripts/sync-guest-netplan.py --guest <vm> --apply` |
 | MinIO service accounts (per site) | `minio/service-accounts.json`, `minio/policies/*.json` | `scripts/sync-minio-service-accounts.py --site <m1\|m2> --apply` |
 | Docker host NFS mounts | `hosts/<host>/etc/nfs-mounts.fstab` | `scripts/sync-nfs-mounts.py --host <dm\|ds-1\|ds-2> --apply` |

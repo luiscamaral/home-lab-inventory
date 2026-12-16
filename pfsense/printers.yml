@@ -1,0 +1,44 @@
+# Network printers: keep them on the LAN and off the internet.
+# Applied by scripts/sync-pfsense-printers.py.
+#
+# One floating quick block rule on HOME drops every IPv4 packet from a printer to a
+# destination outside `local_destinations`. Floating quick rules run before the HOME
+# interface rules, so it wins over the pass rules that also match the printers
+# (USER_Livia, "Allow DHCP Range", the SCAV P2P rule).
+# Local traffic still works: printing from the LAN, mDNS/Bonjour (224.0.0.0/4),
+# broadcasts, and DNS/NTP to pfSense (192.168.4.1 is inside 192.168.0.0/16).
+# HOME has no IPv6 address (checked 2026-12-16), so the rule is IPv4 only.
+#
+# Printers live in one reserved range on HOME. The alias holds the whole range, spare slots included,
+# so a new printer is blocked as soon as it gets a reservation in the range.
+# Each printer must hold a DHCP reservation in pfsense/dhcp-static-mappings.yml with an address in `range`.
+# Keep every other device out of the range.
+# Evidence: docs/network/evidence/2026-12-16-printers-block-internet.md
+
+printers:
+  alias: DEV_Printers
+  descr: Network printers (no internet), range 192.168.0.90-94
+  range: {first: 192.168.0.90, last: 192.168.0.94}
+  slots:                        # one entry per address in the range, in order
+    - {ip: 192.168.0.90, note: Epson XP-830 EPSON81FA9E}
+    - {ip: 192.168.0.91, note: HP OfficeJet Pro 7740 HPBB149C}
+    - {ip: 192.168.0.92, note: Epson ET-2800 EPSONC58781}
+    - {ip: 192.168.0.93, note: spare printer slot}
+    - {ip: 192.168.0.94, note: spare printer slot}
+
+local_destinations:
+  alias: NET_Printers_LocalDst
+  descr: Destinations printers may reach (LAN, link-local, multicast, broadcast)
+  networks:
+    - {net: 10.0.0.0/8, note: RFC1918}
+    - {net: 172.16.0.0/12, note: RFC1918}
+    - {net: 192.168.0.0/16, note: RFC1918, all VLANs and pfSense}
+    - {net: 169.254.0.0/16, note: IPv4 link-local}
+    - {net: 224.0.0.0/4, note: multicast, mDNS and SSDP}
+    - {net: 255.255.255.255/32, note: limited broadcast}
+
+rule:
+  tracker: 1795580201
+  interface: opt2               # HOME, where all printers live
+  descr: Block printers from the internet (DEV_Printers)
+  log: true
