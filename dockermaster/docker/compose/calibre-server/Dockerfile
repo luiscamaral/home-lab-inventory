@@ -10,9 +10,14 @@ LABEL maintainer="local"
 # The previous "apt upgrade" ran in a build stage that was never copied into the
 # final image, so it patched nothing.
 # hadolint ignore=DL3008
+#
+# Drop /usr/bin/pebble (Canonical's Go service manager) from the Ubuntu 26.04
+# rootfs. No package owns it, nothing refers to it, and s6-overlay (/init) is
+# PID 1. The 2026-12-18 :latest build ships it with Go stdlib 1.27.3, which
+# has 6 HIGH CVEs (fixed in 1.27.5) that fail the CI Security Gate.
 RUN apt-get update \
  && apt-get upgrade -y --no-install-recommends \
- && rm -rf /var/lib/apt/lists/*
+ && rm -rf /var/lib/apt/lists/* /usr/bin/pebble /var/lib/pebble
 
 WORKDIR /config
 
