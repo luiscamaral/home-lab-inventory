@@ -3,6 +3,13 @@
 Reads one FECTI category page and each project page, and serves an
 HTML table of project names and votes.
 
+The category page is slow (over 20 s by 2026-12-16) and its project list
+does not change, so it is read only every LIST_SECONDS (900) with a long
+timeout (LIST_TIMEOUT, 90 s). If that read fails, the last list is kept.
+Each refresh reads only the project pages (PAGE_TIMEOUT, 20 s each).
+A project page that fails keeps its last count. After a failed refresh
+the app waits 30, 60, 120 ... up to 300 s before it tries again.
+
 Cache: the data is kept for CACHE_SECONDS (30). After that, the next
 request starts one background refresh and gets the old page at once.
 Cache-Control tells Cloudflare and browsers to keep the page only for
@@ -35,6 +42,10 @@ CATEGORY = int(os.environ.get("FECTI_CATEGORY", "15"))
 CACHE_SECONDS = int(os.environ.get("CACHE_SECONDS", "30"))
 PORT = int(os.environ.get("PORT", "8080"))
 WORKERS = int(os.environ.get("FETCH_WORKERS", "6"))
+LIST_SECONDS = int(os.environ.get("LIST_SECONDS", "900"))
+LIST_TIMEOUT = float(os.environ.get("LIST_TIMEOUT", "90"))
+PAGE_TIMEOUT = float(os.environ.get("PAGE_TIMEOUT", "20"))
+BACKOFF_MAX = int(os.environ.get("BACKOFF_MAX", "300"))
 VOTE_PROJECT = int(os.environ.get("VOTE_PROJECT", "3440"))
 VOTE_LABEL = os.environ.get("VOTE_LABEL", "Math")
 VOTE_URL = os.environ.get("VOTE_URL", f"{BASE}/votar/{VOTE_PROJECT}")
@@ -52,9 +63,9 @@ def log(msg):
           file=sys.stderr, flush=True)
 
 
-def get(url):
+def get(url, timeout=PAGE_TIMEOUT):
     req = urllib.request.Request(url, headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=20) as r:
+    with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.read().decode("utf-8", "replace")
 
 
@@ -70,18 +81,68 @@ def project(item):
             "votes": int(v.group(1)) if v else None, "url": url}
 
 
-def scrape():
-    cat_page = get(f"{BASE}/categoria/{CATEGORY}")
-    title = CAT_TITLE_RE.search(cat_page)
-    items = list(dict((pid, url) for url, pid in LINK_RE.findall(cat_page)).items())
-    if not items:
-        raise RuntimeError("no projects found on the category page")
+class Index:
+    """Project list and category name from the slow category page."""
+
+    def __init__(self):
+        self.items = None
+        self.name = f"Categoria {CATEGORY}"
+        self.at = 0.0
+
+    def get(self):
+        """Return (items, name, warning). Called from one refresh at a time."""
+        if self.items and time.time() - self.at < LIST_SECONDS:
+            return self.items, self.name, None
+        t0 = time.time()
+        try:
+            page = get(f"{BASE}/categoria/{CATEGORY}", timeout=LIST_TIMEOUT)
+            items = list(dict((pid, url) for url, pid in LINK_RE.findall(page)).items())
+            if not items:
+                raise RuntimeError("no projects found on the category page")
+        except Exception as e:
+            if not self.items:
+                raise
+            self.at = time.time() - LIST_SECONDS + 60  # retry the list in 60 s
+            msg = f"lista de projetos: {type(e).__name__}: {e}"
+            log(f"category page failed, keeping {len(self.items)} projects: {msg}")
+            return self.items, self.name, msg
+        title = CAT_TITLE_RE.search(page)
+        self.items, self.at = items, time.time()
+        if title:
+            self.name = clean(title.group(1))
+        log(f"category page: {len(items)} projects in {time.time() - t0:.1f}s")
+        return self.items, self.name, None
+
+
+INDEX = Index()
+
+
+def scrape(old):
+    """Return (data, warning). A project page that fails keeps its last row."""
+    items, name, warning = INDEX.get()
+    last = {r["id"]: r for r in old["projects"]} if old else {}
+
+    def one(item):
+        try:
+            return project(item), None
+        except Exception as e:
+            if int(item[0]) in last:
+                return last[int(item[0])], e
+            raise
+
     with ThreadPoolExecutor(WORKERS) as pool:
-        rows = list(pool.map(project, items))
+        results = list(pool.map(one, items))
+    rows = [r for r, _ in results]
+    failed = [e for _, e in results if e]
+    if failed:
+        log(f"{len(failed)} project pages failed, kept their last counts: "
+            f"{type(failed[0]).__name__}: {failed[0]}")
+        if len(failed) == len(rows):
+            raise failed[0]
+        warning = warning or f"{len(failed)} projeto(s) sem leitura nova"
     rows.sort(key=lambda r: (-(r["votes"] or 0), r["name"]))
-    return {"category": CATEGORY,
-            "category_name": clean(title.group(1)) if title else f"Categoria {CATEGORY}",
-            "collected_at": time.time(), "projects": rows}
+    return {"category": CATEGORY, "category_name": name,
+            "collected_at": time.time(), "projects": rows}, warning
 
 
 class Cache:
@@ -92,6 +153,8 @@ class Cache:
         self.lock = threading.Lock()
         self.refreshing = False
         self.ready = threading.Event()   # set after the first scrape attempt
+        self.failures = 0
+        self.next_try = 0.0              # no new attempt before this time
 
     def age(self):
         return time.time() - self.data["collected_at"] if self.data else None
@@ -99,16 +162,20 @@ class Cache:
     def _refresh(self):
         try:
             t0 = time.time()
-            new = scrape()
+            new, warning = scrape(self.data)
             with self.lock:
                 if self.data:
                     self.prev = {r["id"]: r["votes"] or 0 for r in self.data["projects"]}
-                self.data, self.error = new, None
+                self.data, self.error = new, warning
+                self.failures, self.next_try = 0, 0.0
             log(f"scraped {len(new['projects'])} projects in {time.time() - t0:.1f}s")
         except Exception as e:  # keep serving the last good data
             with self.lock:
                 self.error = f"{type(e).__name__}: {e}"
-            log(f"scrape failed: {self.error}")
+                self.failures += 1
+                wait = min(BACKOFF_MAX, 30 * 2 ** (self.failures - 1))
+                self.next_try = time.time() + wait
+            log(f"scrape failed ({self.failures} in a row, next try in {wait}s): {self.error}")
         finally:
             with self.lock:
                 self.refreshing = False
@@ -128,7 +195,7 @@ class Cache:
             self.ready.wait(timeout=40)  # first scrape still running
         with self.lock:
             stale = self.data is None or self.age() >= CACHE_SECONDS
-            start = stale and not self.refreshing
+            start = stale and not self.refreshing and time.time() >= self.next_try
             if start:
                 self.refreshing = True
             first = self.data is None
@@ -152,16 +219,23 @@ class Live:
     """
 
     def __init__(self):
-        self.lock = threading.Lock()
+        self.lock = threading.Lock()     # held only during a FECTI read
         self.value = None
         self.at = 0.0
 
     def get(self):
-        with self.lock:
+        if self.value is not None and time.time() - self.at < LIVE_SECONDS:
+            return self.value
+        # One read at a time. Others get the last value instead of queueing.
+        if not self.lock.acquire(blocking=self.value is None):
+            return self.value
+        try:
             if self.value is None or time.time() - self.at >= LIVE_SECONDS:
                 row = project((str(VOTE_PROJECT), f"{BASE}/trabalho/{VOTE_PROJECT}"))
                 self.value, self.at = row["votes"], time.time()
             return self.value
+        finally:
+            self.lock.release()
 
 
 LIVE = Live()
@@ -322,7 +396,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         if self.command != "HEAD":
-            self.wfile.write(b)
+            try:
+                self.wfile.write(b)
+            except (BrokenPipeError, ConnectionResetError):
+                pass  # the visitor left, for example on a page reload
 
     def do_GET(self):
         path = self.path.split("?", 1)[0]
