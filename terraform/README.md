@@ -36,6 +36,7 @@ terraform/
   portainer/               # Portainer stacks, settings, registries
     stacks/                # Compose files referenced by Portainer stack resources
   vault/                   # Vault secret engines, policies, auth methods
+  pbs/                     # Proxmox Backup Server VM 140 (bpg/proxmox, Vault)
   modules/
     cf-service/            # Reusable module: DNS record for *.cf.lcamaral.com
   lab-network/             # ⚠️ script-managed FRR-on-Debian lab router — NOT a Terraform root

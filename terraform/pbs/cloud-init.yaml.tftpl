@@ -1,0 +1,99 @@
+#cloud-config
+# PBS guest first-boot config. Rendered by terraform/pbs/main.tf.
+# Runs once. Later changes need `terraform apply -replace=proxmox_virtual_environment_vm.pbs`.
+hostname: pbs
+fqdn: pbs.d.lcamaral.com
+manage_etc_hosts: true
+timezone: America/Denver
+
+users:
+  - name: lamaral
+    groups: [sudo]
+    shell: /bin/bash
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    lock_passwd: true
+    ssh_authorized_keys:
+      - ${ssh_public_key}
+
+# root@pam is the PBS web UI login. Password in Vault secret/homelab/pbs. No root SSH.
+chpasswd:
+  expire: false
+  users:
+    - name: root
+      password: ${root_password_hash}
+      type: hash
+disable_root: true
+ssh_pwauth: false
+
+package_update: true
+packages:
+  - qemu-guest-agent
+  - nfs-common
+  - curl
+  - ca-certificates
+
+write_files:
+  - path: /usr/local/sbin/pbs-install.sh
+    permissions: "0755"
+    content: |
+      #!/bin/sh
+      # Install PBS from the official no-subscription repository. Safe to run again.
+      set -eu
+      export DEBIAN_FRONTEND=noninteractive
+      key=/usr/share/keyrings/proxmox-archive-keyring.gpg
+      if ! echo "${proxmox_keyring_sha256}  $key" | sha256sum -c --status 2>/dev/null; then
+        curl -fsSL -o "$key.new" https://enterprise.proxmox.com/debian/proxmox-archive-keyring-trixie.gpg
+        echo "${proxmox_keyring_sha256}  $key.new" | sha256sum -c -
+        mv "$key.new" "$key"
+      fi
+      cat > /etc/apt/sources.list.d/pbs.sources <<'EOF'
+      Types: deb
+      URIs: http://download.proxmox.com/debian/pbs
+      Suites: trixie
+      Components: pbs-no-subscription
+      Signed-By: /usr/share/keyrings/proxmox-archive-keyring.gpg
+      EOF
+      apt-get update
+      # No recommends: they pull ifupdown2 (replaces the cloud image network stack) and ZFS.
+      apt-get install -y --no-install-recommends proxmox-backup-server
+
+  - path: /usr/local/sbin/pbs-datastore-setup.sh
+    permissions: "0755"
+    content: |
+      #!/bin/sh
+      # Mount the NAS folder and create datastore "nas" on it. Safe to run again.
+      set -eu
+      nas=${nas_address}
+      export_root=${nas_export}
+      mnt=/mnt/datastore/nas
+      mkdir -p "$mnt"
+      if ! grep -q " $mnt " /etc/fstab; then
+        # Create the pbs folder inside the export once (the NAS export root is shared).
+        tmp=$(mktemp -d)
+        mount -t nfs4 "$nas:$export_root" "$tmp"
+        mkdir -p "$tmp/pbs"
+        umount "$tmp"
+        rmdir "$tmp"
+        echo "$nas:$export_root/pbs $mnt nfs defaults,hard,nfsvers=4,timeo=60,retrans=5,_netdev 0 0" >> /etc/fstab
+        systemctl daemon-reload
+      fi
+      mountpoint -q "$mnt" || mount "$mnt"
+      chown backup:backup "$mnt"
+      if ! proxmox-backup-manager datastore list --output-format json | grep -q '"name":"nas"'; then
+        proxmox-backup-manager datastore create nas "$mnt" \
+          --comment "NFS $nas:$export_root/pbs" --gc-schedule daily
+      fi
+      # Retention and integrity checks for every backup in the store.
+      if ! proxmox-backup-manager prune-job list --output-format json | grep -q '"id":"nas-prune"'; then
+        proxmox-backup-manager prune-job create nas-prune --store nas --schedule daily \
+          --keep-daily 7 --keep-weekly 4 --keep-monthly 3
+      fi
+      if ! proxmox-backup-manager verify-job list --output-format json | grep -q '"id":"nas-verify"'; then
+        proxmox-backup-manager verify-job create nas-verify --store nas --schedule weekly \
+          --ignore-verified true --outdated-after 30
+      fi
+
+runcmd:
+  - systemctl enable --now qemu-guest-agent
+  - /usr/local/sbin/pbs-install.sh
+  - /usr/local/sbin/pbs-datastore-setup.sh
