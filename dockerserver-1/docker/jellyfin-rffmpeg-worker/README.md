@@ -1,10 +1,10 @@
 # Jellyfin rffmpeg worker image
 
-Image: `zot.d.lcamaral.com/homelab/jellyfin-rffmpeg-worker:12.4.20261026-211555-rffmpeg1`
+Image: `zot.d.lcamaral.com/homelab/jellyfin-rffmpeg-worker:8.1.3-2-rffmpeg1`
 
-The image is based on `jellyfin/jellyfin:12.4.20261026-211555` so the worker has the same
-`/usr/lib/jellyfin-ffmpeg/ffmpeg` and `ffprobe` as Jellyfin 12.4.0 on the NAS. The container runs only
-`sshd`. It starts an FFmpeg process on demand when Jellyfin connects over SSH.
+The image is based on `debian:trixie-slim` pinned by digest and installs
+`jellyfin-ffmpeg8=8.1.3-2-trixie` (the same ffmpeg 8.1.3 Jellyfin 12.4.0 on the NAS uses). The
+container runs only `sshd`. It starts an FFmpeg process on demand when Jellyfin connects over SSH.
 
 ## Security
 
@@ -28,11 +28,11 @@ Run from a checkout of merged `main`:
 
 ```bash
 tar cf - -C dockerserver-1/docker/jellyfin-rffmpeg-worker Containerfile limited-wrapper.py entrypoint.sh sshd_config \
-  | ssh dockerserver-1 'docker build -f Containerfile -t zot.d.lcamaral.com/homelab/jellyfin-rffmpeg-worker:12.4.20261026-211555-rffmpeg1 -'
+  | ssh dockerserver-1 'docker build -f Containerfile -t zot.d.lcamaral.com/homelab/jellyfin-rffmpeg-worker:8.1.3-2-rffmpeg1 -'
 ```
 
 Push after `docker login zot.d.lcamaral.com` with the Zot admin password from Vault:
 
 ```bash
-ssh dockerserver-1 'docker push zot.d.lcamaral.com/homelab/jellyfin-rffmpeg-worker:12.4.20261026-211555-rffmpeg1'
+ssh dockerserver-1 'docker push zot.d.lcamaral.com/homelab/jellyfin-rffmpeg-worker:8.1.3-2-rffmpeg1'
 ```

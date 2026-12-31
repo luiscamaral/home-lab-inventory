@@ -1,17 +1,29 @@
 # Jellyfin rffmpeg worker image.
 # Source: dockerserver-1/docker/jellyfin-rffmpeg-worker/
-# Build and push to zot.d.lcamaral.com/homelab/jellyfin-rffmpeg-worker:<tag>.
+# Build and push to zot.d.lcamaral.com/homelab/jellyfin-rffmpeg-worker:8.1.3-2-rffmpeg1.
 #
-# Base is the official Jellyfin 12.4 image so /usr/lib/jellyfin-ffmpeg matches
-# the Jellyfin server on the NAS. The container runs only sshd; it starts an
+# A slim Debian base keeps the image small. It installs only jellyfin-ffmpeg8
+# (the same ffmpeg 8.1.3 Jellyfin 12.4 uses), openssh-server, and python3 for
+# the SSH ForceCommand wrapper. The container runs only sshd; it starts an
 # ffmpeg process on demand when the NAS Jellyfin opens an SSH command.
-FROM jellyfin/jellyfin:12.4.20261026-211555
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 
 LABEL maintainer="home-lab-inventory"
 
+ENV DEBIAN_FRONTEND=noninteractive
+
 # hadolint ignore=DL3008
 RUN apt-get update \
- && apt-get install -y --no-install-recommends openssh-server ca-certificates python3 \
+ && apt-get install -y --no-install-recommends ca-certificates curl gnupg \
+ && install -d -m 0755 /etc/apt/keyrings \
+ && curl -fsSL https://repo.jellyfin.org/debian/jellyfin_team.gpg.key -o /tmp/jellyfin.gpg.key \
+ && gpg --dearmor -o /etc/apt/keyrings/jellyfin.gpg /tmp/jellyfin.gpg.key \
+ && rm -f /tmp/jellyfin.gpg.key \
+ && echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/jellyfin.gpg] https://repo.jellyfin.org/debian trixie main" \
+      > /etc/apt/sources.list.d/jellyfin.list \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends \
+      openssh-server python3 jellyfin-ffmpeg8=8.1.3-2-trixie \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd --gid 207066 synocommunity \
  && groupadd --gid 65538 shared \
