@@ -38,17 +38,21 @@ The HAProxy front end has `timeout server 30000`, so through HAProxy these endpo
 server avoids HAProxy. Timeouts here are 170 s.
 
 Secrets: the pfSense API token comes from the macOS Keychain (`pfsense-api-token`). The
-DreamHost DNS token is write-only in the REST API (never returned), so it can't be diffed.
-It is read from Vault (`secret/homelab/dreamhost`, field `api_token`; VAULT_ADDR defaults to
-the direct address, VAULT_TOKEN from the Keychain `vault-root-token`) and sent when a
-`dns_dreamhost` domain is created, or to existing domains with `--push-dreamhost-token`
-(dry run unless `--apply`). Requests are sent to curl on pfSense through stdin
-(`curl --config -`), so neither token appears in any process list or output.
+DreamHost DNS token is write-only in the REST API (never returned), so it cannot be diffed
+through REST. It is read from Vault (`secret/homelab/dreamhost`, field `api_token`;
+VAULT_ADDR defaults to the direct address, VAULT_TOKEN from the Keychain `vault-root-token`)
+and sent when a `dns_dreamhost` domain is created, or to existing domains with
+`--push-dreamhost-token` (dry run unless `--apply`). Requests go through stdin
+(`curl --config -` or `php -q`), so neither token appears in any process list or output.
+`--push-dreamhost-token` uses pfSense's PHP `config_set_path`/`write_config` over SSH stdin
+(same calls as the GUI) because the REST API's `ACMECertificateDomain` validator rejects
+wildcard SANs such as `*.home.lcamaral.com` (`HOSTNAME_VALIDATOR_FAILED`).
 """
 
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import json
 import os
@@ -278,34 +282,121 @@ echo json_encode($out);
     return mismatches
 
 
-def push_dreamhost_token(token: str, targets: list[dict], live_by: dict, apply: bool) -> int:
+def push_dreamhost_token(targets: list[dict], apply: bool, check: bool = False) -> int:
     value = dreamhost_token()
+    target_names = [w["name"] for w in targets]
+    payload = json.dumps({
+        "certs": target_names,
+        "token_b64": base64.b64encode(value.encode()).decode("ascii"),
+        "apply": apply,
+    })
+    code = r'''<?php
+require_once("/etc/inc/config.inc");
+$req = json_decode(<<<'JSON'
+@@PAYLOAD@@
+JSON, true);
+if (!is_array($req) || !isset($req["certs"], $req["token_b64"], $req["apply"])) {
+    echo json_encode(["ok" => false, "error" => "bad payload"]), "\n";
+    exit(1);
+}
+$token = base64_decode($req["token_b64"], true);
+if ($token === false || $token === "") {
+    echo json_encode(["ok" => false, "error" => "empty token"]), "\n";
+    exit(1);
+}
+$want_sha = hash("sha256", $token);
+$wanted = array_flip($req["certs"]);
+$certs = config_get_path("installedpackages/acme/certificates/item", []);
+$found = [];
+$results = [];
+$changed = 0;
+
+foreach ($certs as $ci => $c) {
+    $cname = (string)($c["name"] ?? "");
+    if (!isset($wanted[$cname])) {
+        continue;
+    }
+    $found[$cname] = true;
+    $domains = $c["a_domainlist"]["item"] ?? [];
+    foreach ($domains as $di => $d) {
+        if (($d["method"] ?? "") !== "dns_dreamhost") {
+            continue;
+        }
+        $dname = (string)($d["name"] ?? "");
+        $cur = (string)($d["dns_dreamhostdh_api_key"] ?? "");
+        if (hash("sha256", $cur) === $want_sha) {
+            $results[] = ["cert" => $cname, "domain" => $dname, "status" => "in_sync"];
+            continue;
+        }
+        $results[] = ["cert" => $cname, "domain" => $dname, "status" => "update"];
+        if ($req["apply"]) {
+            $certs[$ci]["a_domainlist"]["item"][$di]["dns_dreamhostdh_api_key"] = $token;
+            $changed++;
+        }
+    }
+}
+
+$missing = [];
+foreach ($req["certs"] as $cname) {
+    if (!isset($found[$cname])) {
+        $missing[] = $cname;
+    }
+}
+if ($missing) {
+    echo json_encode(["ok" => false, "error" => "missing on pfSense: " . implode(", ", $missing)]), "\n";
+    exit(1);
+}
+
+if ($req["apply"] && $changed > 0) {
+    config_set_path("installedpackages/acme/certificates/item", $certs);
+    write_config("Updated ACME DreamHost API key via sync-pfsense-acme-certificates.py");
+}
+
+echo json_encode(["ok" => true, "changed" => $changed, "results" => $results]), "\n";
+'''.replace("@@PAYLOAD@@", payload)
+
+    r = subprocess.run(["ssh", "-o", "ConnectTimeout=10", "pfsense", "php -q"],
+                       input=code, capture_output=True, text=True, timeout=90, check=False)
+    line = next((x for x in reversed(r.stdout.splitlines()) if x.strip().startswith("{")), "")
+    if not line:
+        raise Fail(f"could not update DreamHost keys on pfSense (rc={r.returncode}): "
+                   f"{redact((r.stderr or r.stdout).strip())[:250]}")
+    ans = json.loads(line)
+    if not ans.get("ok"):
+        raise Fail(f"pfSense refused DreamHost token sync: {ans.get('error', ans)}")
+
+    results = ans.get("results", [])
+    if not results:
+        print("no dns_dreamhost domains found")
+        return 0
+
+    want_sha = hashlib.sha256(value.encode()).hexdigest()
     expected: dict[tuple[str, str], str] = {}
-    for want in targets:
-        lv = live_by.get(want["name"])
-        if lv is None:
-            raise Fail(f"{want['name']} does not exist on pfSense yet; run --apply first")
-        for d in lv.get("a_domainlist", []):
-            if d.get("method") != "dns_dreamhost":
-                continue
-            key = (want["name"], d["name"])
-            expected[key] = hashlib.sha256(value.encode()).hexdigest()
+    pending = 0
+    for item in results:
+        cert, domain, status = item["cert"], item["domain"], item["status"]
+        expected[(cert, domain)] = want_sha
+        if status == "in_sync":
+            print(f"  = in sync  {cert} / {domain}")
+        else:
+            pending += 1
             if apply:
-                print(f"  PATCH dh_api_key {want['name']} / {d['name']}")
-                api("PATCH", P_DOMAIN, token,
-                    {"parent_id": lv["id"], "id": d["id"], "dh_api_key": value})
+                print(f"  ~ UPDATED  {cert} / {domain}")
             else:
-                print(f"  ~ PATCH dh_api_key {want['name']} / {d['name']} (dry run, nothing written)")
-    if not expected:
-        print("no dns_dreamhost domains to update")
-        return 0
+                print(f"  ~ UPDATE   {cert} / {domain} (dry run, nothing written)")
+
     if not apply:
-        print(f"\n{len(expected)} domain(s) would get the Vault DreamHost token. Re-run with --apply.")
-        return 0
+        if pending == 0:
+            print(f"\nAll {len(results)} dns_dreamhost domain(s) already match the Vault DreamHost token.")
+            return 0
+        print(f"\n{pending} of {len(results)} domain(s) would get the Vault DreamHost token. Re-run with --apply.")
+        return 1 if check else 0
+
     mismatches = verify_dreamhost_tokens(expected)
     if mismatches:
         raise Fail(f"DreamHost token not updated on pfSense: {mismatches}")
-    print(f"verified: {len(expected)} dns_dreamhost domain(s) store the Vault DreamHost token")
+    print(f"\nverified: all {len(expected)} dns_dreamhost domain(s) store the Vault DreamHost token "
+          f"({ans.get('changed', 0)} updated)")
     return 0
 
 
@@ -464,8 +555,8 @@ def main() -> int:
     args = ap.parse_args()
 
     if args.push_dreamhost_token:
-        if args.issue or args.renew or args.check:
-            ap.error("--push-dreamhost-token cannot be combined with --issue/--renew/--check")
+        if args.issue or args.renew:
+            ap.error("--push-dreamhost-token cannot be combined with --issue/--renew")
     elif (args.apply or args.issue or args.renew) and not args.cert:
         ap.error("--apply/--issue/--renew need --cert (one cert at a time)")
     if (args.issue or args.renew) and (args.apply or args.check or (args.issue and args.renew)):
@@ -474,13 +565,7 @@ def main() -> int:
         ap.error("--check is a dry-run mode")
 
     try:
-        token = keychain("pfsense-api-token")
         desired = load_desired()
-        print("Reading ACME certificates from pfSense (the API takes about a minute) ...")
-        live = fetch_live(token)
-        live_by = {c["name"]: c for c in live}
-        print(f"  {len(live)} certificate(s) on pfSense, {len(desired)} in the YAML")
-
         targets = [c for c in desired if not args.cert or c["name"] in args.cert]
         if args.cert:
             unknown = set(args.cert) - {c["name"] for c in desired}
@@ -488,7 +573,13 @@ def main() -> int:
                 raise Fail(f"not in {CERTS_YAML.name}: {sorted(unknown)}")
 
         if args.push_dreamhost_token:
-            return push_dreamhost_token(token, targets, live_by, apply=args.apply)
+            return push_dreamhost_token(targets, apply=args.apply, check=args.check)
+
+        token = keychain("pfsense-api-token")
+        print("Reading ACME certificates from pfSense (the API takes about a minute) ...")
+        live = fetch_live(token)
+        live_by = {c["name"]: c for c in live}
+        print(f"  {len(live)} certificate(s) on pfSense, {len(desired)} in the YAML")
 
         if args.issue or args.renew:
             name = args.cert[0]
