@@ -21,7 +21,7 @@ The wrapper is from `joshuaboniface/rffmpeg` commit `f54ac843c7c8a157562e7ce37aa
 (GPL-3.0; see `LICENSE.rffmpeg`). It logs to stderr if `/dev/log` is missing. On Linux, it also asks
 the kernel to stop the FFmpeg process if its SSH session process exits.
 
-The worker has an 8 CPU limit and an 8 GiB memory limit. The worker health check verifies that SSH is
+The worker has an 8 CPU limit and a 16 GiB memory limit. The worker health check verifies that SSH is
 running and that the media, app data, and transcode bind mounts are NFS.
 
 ## Build and push
