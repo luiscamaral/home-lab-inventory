@@ -1,0 +1,26 @@
+# sshd configuration for the Jellyfin rffmpeg worker.
+# Only the local jellyfin user may log in with a public key. Every command is
+# passed through limited-wrapper.py, which allows only jellyfin-ffmpeg binaries.
+
+Port 22
+AddressFamily any
+PidFile /run/sshd.pid
+HostKey /etc/ssh/ssh_host_ed25519_key
+HostKey /etc/ssh/ssh_host_rsa_key
+
+UsePAM no
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+AuthorizedKeysFile /etc/ssh/authorized_keys/%u
+StrictModes yes
+PermitEmptyPasswords no
+
+AllowUsers jellyfin
+ForceCommand /usr/local/bin/limited-wrapper.py
+PrintMotd no
+Subsystem sftp internal-sftp
+
+LogLevel INFO
+SyslogFacility AUTH

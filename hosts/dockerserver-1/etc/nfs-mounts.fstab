@@ -6,3 +6,5 @@
 # docs/network/evidence/2026-11-28-minio-health-recheck). Details: docs/operations/nfs-mounts.md
 192.168.1.50:/volume2/servers/dockermaster                        /nfs/dockermaster   nfs   defaults,hard,nfsvers=4,timeo=60,retrans=5   1   1
 192.168.1.50:/volume2/shared/02.Books/032.eBooks/calibre          /nfs/calibre        nfs   defaults,hard,nfsvers=4,timeo=60,retrans=5   1   1
+192.168.1.50:/volume2/video                                       /nfs/video          nfs   defaults,ro,hard,nfsvers=4,timeo=60,retrans=5   0   0
+192.168.1.50:/volume2/@appdata/jellyfin                           /nfs/jellyfin       nfs   defaults,ro,hard,nfsvers=4,timeo=60,retrans=5   0   0

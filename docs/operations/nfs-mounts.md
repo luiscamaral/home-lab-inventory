@@ -64,6 +64,10 @@ The tool, for one host:
 
 If step 4 or 5 fails, the tool restores the old `fstab`, remounts and restarts the containers.
 
+If the source only adds new mountpoints and all existing managed mounts are already healthy on the
+target NAS address, the tool takes a fast path. It installs `fstab` and mounts only the new paths.
+Running containers are not stopped, because no existing mount is moved.
+
 Cost per host: every container that uses NFS stops for a few minutes. On a host with a Vault node, Vault
 seals on restart. The tool runs `vault-auto-unseal.sh`. Check `vault operator raft list-peers` afterward.
 

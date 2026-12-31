@@ -1,0 +1,31 @@
+# Jellyfin rffmpeg worker image.
+# Source: dockerserver-1/docker/jellyfin-rffmpeg-worker/
+# Build and push to zot.d.lcamaral.com/homelab/jellyfin-rffmpeg-worker:<tag>.
+#
+# Base is the official Jellyfin 12.4 image so /usr/lib/jellyfin-ffmpeg matches
+# the Jellyfin server on the NAS. The container runs only sshd; it starts an
+# ffmpeg process on demand when the NAS Jellyfin opens an SSH command.
+FROM jellyfin/jellyfin:12.4.20261026-211555
+
+LABEL maintainer="home-lab-inventory"
+
+# hadolint ignore=DL3008
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends openssh-server ca-certificates python3 \
+ && rm -rf /var/lib/apt/lists/* \
+ && groupadd --gid 207066 synocommunity \
+ && groupadd --gid 65538 shared \
+ && useradd --uid 187774 --gid synocommunity --groups shared \
+      --home-dir /home/jellyfin --shell /bin/bash --create-home jellyfin \
+ && passwd -d jellyfin \
+ && mkdir -p /run/sshd /etc/ssh/authorized_keys \
+ && chmod 0755 /run/sshd /etc/ssh/authorized_keys \
+ && ssh-keygen -A
+
+COPY --chmod=0755 limited-wrapper.py /usr/local/bin/limited-wrapper.py
+COPY --chmod=0755 entrypoint.sh /usr/local/bin/entrypoint.sh
+COPY sshd_config /etc/ssh/sshd_config
+
+EXPOSE 22
+
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

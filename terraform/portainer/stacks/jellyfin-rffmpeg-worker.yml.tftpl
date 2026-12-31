@@ -1,0 +1,47 @@
+name: jellyfin-rffmpeg-worker
+
+configs:
+  authorized_keys:
+    content: |
+      ${ssh_public_key}
+
+services:
+  worker:
+    image: zot.d.lcamaral.com/homelab/jellyfin-rffmpeg-worker:12.4.20261026-211555-rffmpeg1
+    container_name: jellyfin-rffmpeg-worker
+    hostname: jellyfin-rffmpeg-worker
+    # SSH is published on the dockerserver-1 LAN address; no macvlan IP needed.
+    ports:
+      - "192.168.48.45:2222:22"
+    volumes:
+      # Live NAS media mounts. Paths inside the container match NAS paths so
+      # Jellyfin's ffmpeg arguments work without translation. No files are copied.
+      - /nfs/video:/volume2/video:ro
+      - /nfs/video:/volume2/@appdata/ContainerManager/all_shares/video:ro
+      # Extracted subtitles and attachments/fonts passed to ffmpeg.
+      - /nfs/jellyfin:/volume2/@appdata/jellyfin:ro
+      # Temporary trickplay frames and live HLS transcode segments.
+      - /nfs/dockermaster/jellyfin-rffmpeg:/volume2/servers/dockermaster/jellyfin-rffmpeg:rw
+    configs:
+      - source: authorized_keys
+        target: /etc/ssh/authorized_keys/jellyfin
+    restart: unless-stopped
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+      com.docker.stack: "media"
+      com.docker.service: "jellyfin-rffmpeg-worker"
+      portainer.autodeploy: "false"
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -x sshd >/dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: '4'
+          memory: 2G
+        reservations:
+          cpus: '0.25'
+          memory: 256M

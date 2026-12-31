@@ -63,6 +63,14 @@ exports:
       - host: 192.168.1.36
         options: rw,async,no_wdelay,crossmnt,insecure,all_squash,insecure_locks,sec=sys,anonuid=1042,anongid=101
 
+  # Jellyfin app data (read-only for rffmpeg worker: extracted subtitles and
+  # attachments/fonts are passed to ffmpeg). Docker server range squashed to
+  # sc-jellyfin (uid=187774, gid=207066).
+  - path: /volume2/@appdata/jellyfin
+    clients:
+      - host: 192.168.48.44/30
+        options: ro,async,no_wdelay,crossmnt,insecure,all_squash,insecure_locks,sec=sys,anonuid=187774,anongid=207066
+
   - path: /volume2/files
     clients:
       - host: 192.168.0.0/24

@@ -56,6 +56,13 @@ class TestSyncNasExports(unittest.TestCase):
         self.assertIn("anonuid=187774", clients["192.168.48.44/30"])
         self.assertIn("anongid=65538", clients["192.168.48.44/30"])
 
+        appdata = next(e for e in cfg.exports if e.path == "/volume2/@appdata/jellyfin")
+        appdata_clients = {c.host: c.options for c in appdata.clients}
+        self.assertIn("192.168.48.44/30", appdata_clients)
+        self.assertTrue(appdata_clients["192.168.48.44/30"].startswith("ro,"))
+        self.assertIn("anonuid=187774", appdata_clients["192.168.48.44/30"])
+        self.assertIn("anongid=207066", appdata_clients["192.168.48.44/30"])
+
     def test_mini_parse_matches_yaml_load(self):
         text = CONFIG_PATH.read_text()
         parsed_mini = mod.validate(mod.mini_parse(text))

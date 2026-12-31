@@ -398,8 +398,11 @@ def umount_all_nas(host: Host) -> None:
         raise Fail(f"{host.name}: could not unmount: {', '.join(left)}")
 
 
-def mount_managed(host: Host) -> None:
-    for _, mp, _ in source_lines(host):
+def mount_managed(host: Host, mountpoints: list[str] | None = None) -> None:
+    targets = source_lines(host) if mountpoints is None else [
+        (dev, mp, line) for dev, mp, line in source_lines(host) if mp in mountpoints
+    ]
+    for _, mp, _ in targets:
         r = ssh_run(host, f"{SUDO} mount {shlex.quote(mp)}", timeout=120)
         if r.returncode != 0:
             raise Fail(f"{host.name}: mount {mp} failed: {(r.stderr or r.stdout).strip()[:200]}")
@@ -484,6 +487,38 @@ def apply_host(host: Host) -> int:
         return 0
     ts = time.strftime("%Y%m%d-%H%M%S")
     backup = f"{FSTAB}.bak-{ts}"
+
+    # Additive change: every mountpoint already in fstab is healthy on the
+    # desired NAS address, and the source only adds new mountpoints. Existing
+    # containers do not hold the new paths, so mount only the additions and do
+    # not stop running containers.
+    source = source_lines(host)
+    mounts_by_mp = {m["mountpoint"]: m for m in live_mounts(host)}
+    missing = [mp for _, mp, _ in source if mp not in mounts_by_mp]
+    existing = [(dev, mp, line) for dev, mp, line in source if mp in mounts_by_mp]
+    existing_ok = all(
+        mounts_by_mp[mp]["device"].startswith(srv + ":")
+        and mounts_by_mp[mp]["addr"] == srv
+        and mounts_by_mp[mp]["hard"]
+        for _, mp, _ in existing
+    )
+    if missing and existing_ok:
+        log(f"  additive change: mounting new paths only ({', '.join(missing)}); running containers stay up")
+        ssh_ok(host, f"{SUDO} cp -p {FSTAB} {backup}")
+        ssh_ok(host, f"{SUDO} tee {FSTAB}.new >/dev/null && {SUDO} chmod 644 {FSTAB}.new && {SUDO} chown root:root {FSTAB}.new && {SUDO} mv {FSTAB}.new {FSTAB}", stdin=want)
+        log(f"  fstab installed (backup {backup})")
+        try:
+            mount_managed(host, mountpoints=missing)
+            verify_new_mounts(host, srv)
+        except Fail as e:
+            log(f"  FAILED mounting additions: {e}. Restoring fstab")
+            ssh_run(host, f"{SUDO} cp -p {backup} {FSTAB}")
+            for mp in missing:
+                ssh_run(host, f"{SUDO} umount {shlex.quote(mp)} 2>/dev/null || true")
+            raise
+        log("  verified: new mounts are active; existing mounts and containers were not touched")
+        return 0
+
     ssh_ok(host, f"{SUDO} cp -p {FSTAB} {backup}")
     ssh_ok(host, f"{SUDO} tee {FSTAB}.new >/dev/null && {SUDO} chmod 644 {FSTAB}.new && {SUDO} chown root:root {FSTAB}.new && {SUDO} mv {FSTAB}.new {FSTAB}", stdin=want)
     log(f"  fstab installed (backup {backup})")
