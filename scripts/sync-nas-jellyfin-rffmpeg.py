@@ -36,6 +36,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SRC_DIR = REPO_ROOT / "nas" / "jellyfin-rffmpeg"
 RFFMPEG_SRC = SRC_DIR / "rffmpeg"
 CONFIG_SRC = SRC_DIR / "rffmpeg.yml"
+TRICKPLAY_SRC = SRC_DIR / "trickplay.yml"
 
 SSH_TARGET = "nas"
 SSH_TIMEOUT = 120
@@ -58,6 +59,7 @@ KEY_PATH = f"{SSH_DIR}/rffmpeg_id_ed25519"
 BACKUP_DIR = f"{HOME_DIR}/backup"
 SERVICE_BACKUP = f"{BACKUP_DIR}/service-setup.orig"
 ENCODING_BACKUP = f"{BACKUP_DIR}/encoding.xml.orig"
+SYSTEM_BACKUP = f"{BACKUP_DIR}/system.xml.orig"
 
 SHARED_ROOT = "/volume2/servers/dockermaster/jellyfin-rffmpeg"
 TMP_DIR = f"{SHARED_ROOT}/tmp"
@@ -66,6 +68,7 @@ TRANSCODE_DIR = f"{SHARED_ROOT}/transcodes"
 CONFIG_REMOTE = "/etc/rffmpeg/rffmpeg.yml"
 SERVICE_SETUP = "/var/packages/jellyfin/scripts/service-setup"
 ENCODING_XML = "/volume2/@appdata/jellyfin/config/encoding.xml"
+SYSTEM_XML = "/volume2/@appdata/jellyfin/config/system.xml"
 
 MARKER = "# Managed by home-lab-inventory IaC (nas/jellyfin-rffmpeg)"
 WORKER_HOST = "192.168.48.45"
@@ -127,6 +130,50 @@ def render_encoding_xml(content: str) -> str:
         raise ConfigError("encoding.xml does not contain EncodingThreadCount")
     insert_at = line_re.end()
     return content[:insert_at] + f"\n  {element}" + content[insert_at:]
+
+
+PRIORITIES = ("Idle", "BelowNormal", "Normal", "AboveNormal", "High", "RealTime")
+
+
+def load_trickplay_config(text: str) -> tuple[int, str]:
+    values: dict[str, str] = {}
+    for raw in text.splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if not line or line == "---":
+            continue
+        if ":" not in line:
+            raise ConfigError(f"trickplay config line has no colon: {raw!r}")
+        key, value = line.split(":", 1)
+        values[key.strip()] = value.strip().strip("\"'")
+    try:
+        threads = int(values["process_threads"])
+    except (KeyError, ValueError) as exc:
+        raise ConfigError("trickplay process_threads must be an integer") from exc
+    if not 1 <= threads <= 16:
+        raise ConfigError("trickplay process_threads must be between 1 and 16")
+    priority = values.get("process_priority")
+    if priority not in PRIORITIES:
+        raise ConfigError(f"invalid trickplay process_priority {priority!r}")
+    return threads, priority
+
+
+def render_system_xml(content: str, threads: int, priority: str) -> str:
+    new = re.sub(r"<ProcessThreads>.*?</ProcessThreads>", f"<ProcessThreads>{threads}</ProcessThreads>", content, count=1)
+    new = re.sub(r"<ProcessPriority>.*?</ProcessPriority>", f"<ProcessPriority>{priority}</ProcessPriority>", new, count=1)
+    if f"<ProcessThreads>{threads}</ProcessThreads>" not in new:
+        raise ConfigError("system.xml does not contain ProcessThreads")
+    if f"<ProcessPriority>{priority}</ProcessPriority>" not in new:
+        raise ConfigError("system.xml does not contain ProcessPriority")
+    return new
+
+
+def extract_trickplay_values(content: str) -> tuple[Optional[int], Optional[str]]:
+    threads_match = re.search(r"<ProcessThreads>(\d+)</ProcessThreads>", content)
+    priority_match = re.search(r"<ProcessPriority>([^<]+)</ProcessPriority>", content)
+    return (
+        int(threads_match.group(1)) if threads_match else None,
+        priority_match.group(1) if priority_match else None,
+    )
 
 
 def validate_private_key(text: str) -> str:
@@ -285,6 +332,7 @@ class Remote:
 def compute_plan(remote: Remote) -> tuple[Plan, dict]:
     local_rffmpeg = render_rffmpeg_script(RFFMPEG_SRC.read_text())
     local_config = CONFIG_SRC.read_text()
+    tp_threads, tp_priority = load_trickplay_config(TRICKPLAY_SRC.read_text())
     private_key = get_private_key()
 
     live_service = remote.read_file(SERVICE_SETUP)
@@ -295,6 +343,10 @@ def compute_plan(remote: Remote) -> tuple[Plan, dict]:
     if live_encoding is None:
         sys.exit(f"error: cannot read {ENCODING_XML}")
     encoding_desired = render_encoding_xml(live_encoding)
+    live_system = remote.read_file(SYSTEM_XML)
+    if live_system is None:
+        sys.exit(f"error: cannot read {SYSTEM_XML}")
+    system_desired = render_system_xml(live_system, tp_threads, tp_priority)
 
     items: List[str] = []
     if not remote.check_venv():
@@ -309,6 +361,8 @@ def compute_plan(remote: Remote) -> tuple[Plan, dict]:
         items.append(f"update {SERVICE_SETUP} (TMPDIR, --ffmpeg)")
     if live_encoding != encoding_desired:
         items.append(f"update {ENCODING_XML} (TranscodingTempPath)")
+    if live_system != system_desired:
+        items.append(f"update {SYSTEM_XML} (Trickplay ProcessThreads={tp_threads}, ProcessPriority={tp_priority})")
     if not remote.check_rffmpeg_db():
         items.append(f"initialize rffmpeg database and add {WORKER_NAME} ({WORKER_HOST})")
         # If the DB check failed only because the binary or venv is new, the
@@ -320,8 +374,10 @@ def compute_plan(remote: Remote) -> tuple[Plan, dict]:
         "private_key": private_key,
         "service_setup": service_desired,
         "encoding_xml": encoding_desired,
+        "system_xml": system_desired,
         "live_service": live_service,
         "live_encoding": live_encoding,
+        "live_system": live_system,
     }
     return Plan(items), state
 
@@ -377,11 +433,16 @@ def apply_plan(remote: Remote, plan: Plan, state: dict) -> int:
         if TRANSCODE_DIR not in state["live_encoding"]:
             print(f"  backup {ENCODING_XML} -> {ENCODING_BACKUP}")
             remote.copy_backup(ENCODING_XML, ENCODING_BACKUP)
+        if state["live_system"] != state["system_xml"] and not remote.exists(SYSTEM_BACKUP):
+            print(f"  backup {SYSTEM_XML} -> {SYSTEM_BACKUP}")
+            remote.copy_backup(SYSTEM_XML, SYSTEM_BACKUP)
 
         if live_service != state["service_setup"]:
             remote.replace_in_place(SERVICE_SETUP, state["service_setup"])
         if state["live_encoding"] != state["encoding_xml"]:
             remote.replace_in_place(ENCODING_XML, state["encoding_xml"])
+        if state["live_system"] != state["system_xml"]:
+            remote.replace_in_place(SYSTEM_XML, state["system_xml"])
 
         print("  initialize rffmpeg database")
         q_py, q_bin = shlex.quote(VENV_PYTHON), shlex.quote(RFFMPEG_BIN)
@@ -409,6 +470,9 @@ def apply_plan(remote: Remote, plan: Plan, state: dict) -> int:
         ok = False
     if remote.read_file(ENCODING_XML) != state["encoding_xml"]:
         print("  VERIFY FAIL encoding.xml differs")
+        ok = False
+    if remote.read_file(SYSTEM_XML) != state["system_xml"]:
+        print("  VERIFY FAIL system.xml differs")
         ok = False
     if not remote.check_rffmpeg_db():
         print("  VERIFY FAIL rffmpeg status does not list the worker")
@@ -453,6 +517,21 @@ def cmd_revert(remote: Remote) -> int:
                 "restoring encoding.xml")
         else:
             print("  no encoding.xml backup to restore")
+        live_system = remote.read_file(SYSTEM_XML)
+        backup_system = remote.read_file(SYSTEM_BACKUP) if remote.exists(SYSTEM_BACKUP) else None
+        if live_system and backup_system:
+            old_threads, old_priority = extract_trickplay_values(backup_system)
+            if old_threads is not None and old_priority:
+                restored_system = render_system_xml(live_system, old_threads, old_priority)
+                if restored_system != live_system:
+                    print(f"  restore trickplay settings in {SYSTEM_XML} from {SYSTEM_BACKUP}")
+                    remote.replace_in_place(SYSTEM_XML, restored_system)
+                else:
+                    print("  trickplay settings already match backup")
+            else:
+                print("  system.xml backup has no trickplay values")
+        else:
+            print("  no system.xml backup to restore")
     finally:
         print("  start Jellyfin")
         remote.synopkg("start")

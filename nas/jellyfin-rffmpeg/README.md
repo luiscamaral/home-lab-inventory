@@ -11,18 +11,22 @@ over NFS. No media files are copied.
 - Project: `joshuaboniface/rffmpeg` (GPL-3.0)
 - Pinned commit: `f54ac843c7c8a157562e7ce37aaebbc5cb41354e` (2025-11-03)
 
-`rffmpeg` is the upstream script with two small local changes:
+`rffmpeg` is the upstream script with three small local changes:
 
 1. If a command references a NAS path outside the NFS exports the worker can see, the script uses the
    local fallback (`/var/packages/ffmpeg8/target/bin/ffmpeg`). This keeps the `Pineapple-Shows` library
    working without exporting `/volume2/homes`.
 2. The control-mode check looks at the script basename, so a symlink named `ffmpeg` still works if its
    directory path contains the word `rffmpeg`.
+3. The SSH child runs in its own process group. On SIGTERM or another cancel signal, the script sends
+   SIGTERM to that group so the remote worker `ffmpeg` stops when Jellyfin cancels a job.
 
 ## Files
 
-- `rffmpeg`: upstream wrapper with the two local changes.
+- `rffmpeg`: upstream wrapper with the three local changes.
 - `rffmpeg.yml`: config deployed to `/etc/rffmpeg/rffmpeg.yml`.
+- `trickplay.yml`: Jellyfin `TrickplayOptions` tuning deployed to `system.xml`
+  (`ProcessThreads: 8`, `ProcessPriority: Normal`).
 
 The Docker worker image and its SSH `ForceCommand` live in
 `dockerserver-1/docker/jellyfin-rffmpeg-worker/`.
@@ -38,4 +42,5 @@ scripts/sync-nas-jellyfin-rffmpeg.py --revert    # restore original Jellyfin con
 The script installs a small Python 3.8 virtual environment for `click` and `PyYAML` in the
 `sc-jellyfin` home directory. It installs the wrapper, deploys the SSH key from Vault
 (`secret/homelab/jellyfin-rffmpeg`), initializes the `rffmpeg` database, sets `TMPDIR`, updates
-`--ffmpeg` in the SynoCommunity `service-setup`, and sets `TranscodingTempPath` in `encoding.xml`.
+`--ffmpeg` in the SynoCommunity `service-setup`, sets `TranscodingTempPath` in `encoding.xml`, and
+sets Jellyfin trickplay `ProcessThreads` and `ProcessPriority` in `system.xml`.

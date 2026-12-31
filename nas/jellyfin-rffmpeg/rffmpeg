@@ -34,7 +34,7 @@ from pathlib import Path
 from pwd import getpwnam
 from re import finditer, search
 from sqlite3 import connect as sqlite_connect
-from subprocess import run, PIPE
+from subprocess import PIPE, Popen
 from time import sleep
 from datetime import datetime
 
@@ -254,12 +254,33 @@ def path_is_worker_exported(arg):
     return True
 
 
+CURRENT_PROCESS = None
+
+
+class CommandResult:
+    def __init__(self, returncode, stdout=None, stderr=None):
+        self.returncode = returncode
+        self.stdout = stdout
+        self.stderr = stderr
+
+
+def stop_current_process():
+    p = CURRENT_PROCESS
+    if p is None or p.poll() is not None:
+        return
+    try:
+        os.killpg(p.pid, signal.SIGTERM)
+    except OSError:
+        pass
+
+
 def cleanup(signum="", frame=""):
     """
     Clean up this processes stored transient data.
     """
     global config
 
+    stop_current_process()
     log.debug(f"Cleaning up after signal {signum} PID {config['current_pid']}")
 
     with dbconn(config) as cur:
@@ -313,7 +334,8 @@ def run_command(command, stdin, stdout, stderr):
     """
     Execute the command using subprocess.
     """
-    p = run(
+    global CURRENT_PROCESS
+    p = Popen(
         command,
         shell=False,
         bufsize=0,
@@ -321,8 +343,15 @@ def run_command(command, stdin, stdout, stderr):
         stdin=stdin,
         stdout=stdout,
         stderr=stderr,
+        start_new_session=True,
     )
-    return p
+    CURRENT_PROCESS = p
+    try:
+        out, err = p.communicate()
+        return CommandResult(p.returncode, out, err)
+    finally:
+        if CURRENT_PROCESS is p:
+            CURRENT_PROCESS = None
 
 
 def get_target_host(config):
