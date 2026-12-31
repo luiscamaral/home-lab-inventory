@@ -1,0 +1,104 @@
+---
+# NAS (Synology DS1522+) NFS exports — declarative source of truth.
+#
+# Apply:    scripts/sync-nas-exports.py            # dry-run (diff vs live)
+#           scripts/sync-nas-exports.py --apply    # backup, write, exportfs -ra, verify
+# Rollback: scripts/sync-nas-exports.py --rollback # restore latest backup, exportfs -ra
+#
+# Do NOT edit NFS permissions through the DSM UI. DSM overwrites /etc/exports
+# and drops subdirectory exports such as /volume2/video/cameras and
+# /volume2/shared/servers.
+
+target_path: /etc/exports
+
+exports:
+  - path: /volume2/repo
+    clients:
+      - host: 192.168.4.81/28
+        options: rw,async,no_wdelay,crossmnt,all_squash,insecure_locks,sec=sys,anonuid=1024,anongid=100
+      - host: 192.168.7.9/29
+        options: rw,async,no_wdelay,crossmnt,all_squash,insecure_locks,sec=sys,anonuid=1024,anongid=100
+
+  - path: /volume2/roms
+    clients:
+      - host: 192.168.0.0/20
+        options: rw,async,no_wdelay,all_squash,insecure_locks,sec=sys,anonuid=1025,anongid=100
+
+  - path: /volume2/Backups
+    clients:
+      - host: 192.168.0.7
+        options: rw,sync,no_wdelay,crossmnt,insecure,all_squash,insecure_locks,sec=sys,anonuid=1024,anongid=100
+
+  - path: /volume2/images
+    clients:
+      - host: 192.168.7.0/24
+        options: rw,sync,no_wdelay,crossmnt,insecure,all_squash,insecure_locks,sec=sys,anonuid=1027,anongid=100
+      - host: 192.168.32.61/30
+        options: rw,async,no_wdelay,crossmnt,insecure,all_squash,insecure_locks,sec=sys,anonuid=1027,anongid=100
+      - host: 192.168.4.0/30
+        options: rw,async,no_wdelay,crossmnt,insecure,all_squash,insecure_locks,sec=sys,anonuid=1027,anongid=100
+      - host: 192.168.0.16
+        options: rw,async,no_wdelay,crossmnt,insecure,all_squash,insecure_locks,sec=sys,anonuid=1027,anongid=100
+      - host: 192.168.0.7
+        options: rw,async,no_wdelay,crossmnt,insecure,all_squash,insecure_locks,sec=sys,anonuid=1027,anongid=100
+
+  - path: /volume2/servers
+    clients:
+      - host: 192.168.48.42/24
+        options: rw,sync,no_wdelay,crossmnt,insecure,no_root_squash,insecure_locks,sec=sys,anonuid=998,anongid=100
+      - host: 192.168.48.0/20
+        options: rw,async,no_wdelay,crossmnt,insecure,no_root_squash,insecure_locks,sec=sys,anonuid=1025,anongid=100
+
+  - path: /volume2/video
+    clients:
+      - host: 192.168.0.1/26
+        options: rw,async,no_wdelay,crossmnt,insecure,all_squash,insecure_locks,sec=sys,anonuid=1025,anongid=100
+      # Docker server range (dockermaster, dockerserver-1, dockerserver-2) for
+      # read-only Jellyfin rffmpeg worker access (uid=187774 sc-jellyfin, gid=65538 shared).
+      - host: 192.168.48.44/30
+        options: ro,async,no_wdelay,crossmnt,insecure,all_squash,insecure_locks,sec=sys,anonuid=187774,anongid=65538
+
+  - path: /volume2/video/cameras
+    clients:
+      - host: 192.168.1.36
+        options: rw,async,no_wdelay,crossmnt,insecure,all_squash,insecure_locks,sec=sys,anonuid=1042,anongid=101
+
+  - path: /volume2/files
+    clients:
+      - host: 192.168.0.0/24
+        options: rw,async,no_wdelay,crossmnt,insecure,all_squash,insecure_locks,sec=sys,anonuid=1024,anongid=100
+      - host: 192.168.16.2
+        options: rw,async,no_wdelay,crossmnt,insecure,all_squash,insecure_locks,sec=sys,anonuid=1024,anongid=100
+
+  - path: /volume2/shared
+    clients:
+      - host: 192.168.4.0/30
+        options: rw,async,no_wdelay,crossmnt,insecure,no_root_squash,insecure_locks,sec=sys,anonuid=1027,anongid=100
+      - host: 192.168.4.100/32
+        options: rw,async,no_wdelay,crossmnt,insecure,no_root_squash,insecure_locks,sec=sys,anonuid=1027,anongid=100
+      - host: 192.168.0.4
+        options: rw,async,no_wdelay,crossmnt,insecure,no_root_squash,insecure_locks,sec=sys,anonuid=1027,anongid=100
+      - host: 192.168.0.7
+        options: rw,async,no_wdelay,crossmnt,insecure,no_root_squash,insecure_locks,sec=sys,anonuid=1027,anongid=100
+      - host: 192.168.0.16
+        options: rw,async,no_wdelay,crossmnt,insecure,no_root_squash,insecure_locks,sec=sys,anonuid=1027,anongid=100
+      - host: 192.168.7.10
+        options: rw,async,no_wdelay,crossmnt,insecure,no_root_squash,insecure_locks,sec=sys:krb5i,anonuid=1027,anongid=100
+      - host: 192.168.7.11
+        options: rw,async,no_wdelay,crossmnt,insecure,no_root_squash,insecure_locks,sec=sys:krb5i,anonuid=1027,anongid=100
+      - host: 192.168.48.44/30
+        options: rw,async,no_wdelay,crossmnt,insecure,no_root_squash,insecure_locks,sec=sys,anonuid=1027,anongid=100
+      - host: 192.168.100.0/24
+        options: rw,async,no_wdelay,crossmnt,insecure,no_root_squash,insecure_locks,sec=sys,anonuid=1027,anongid=100
+
+  - path: /volume2/LATimeMachine
+    clients:
+      - host: 192.168.0.12/32
+        options: rw,async,no_wdelay,crossmnt,insecure,no_root_squash,insecure_locks,sec=sys,anonuid=1025,anongid=100
+      - host: 192.168.0.4/32
+        options: rw,async,no_wdelay,crossmnt,insecure,no_root_squash,insecure_locks,sec=sys,anonuid=1025,anongid=100
+
+  - path: /volume2/shared/servers
+    clients:
+      - host: 192.168.100.0/24
+        options: rw,async,no_wdelay,crossmnt,insecure,no_root_squash,insecure_locks,sec=sys,anonuid=1027,anongid=100
