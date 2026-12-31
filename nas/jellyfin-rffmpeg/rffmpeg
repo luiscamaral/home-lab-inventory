@@ -34,7 +34,7 @@ from pathlib import Path
 from pwd import getpwnam
 from re import finditer, search
 from sqlite3 import connect as sqlite_connect
-from subprocess import PIPE, Popen
+from subprocess import DEVNULL, PIPE, Popen, run
 from time import sleep
 from datetime import datetime
 
@@ -255,6 +255,7 @@ def path_is_worker_exported(arg):
 
 
 CURRENT_PROCESS = None
+ACTIVE_REMOTE = None
 
 
 class CommandResult:
@@ -274,6 +275,35 @@ def stop_current_process():
         pass
 
 
+def cancel_remote():
+    global ACTIVE_REMOTE
+    active = ACTIVE_REMOTE
+    ACTIVE_REMOTE = None
+    if not active:
+        return
+    config, target_hostname, command, command_args = active
+    try:
+        ssh_command = generate_ssh_command(config, target_hostname)
+        ssh_command = [
+            arg.replace("@", "", 1) if arg.startswith("@") else arg
+            for arg in ssh_command
+        ]
+        cancel_command = [
+            "/usr/local/bin/rffmpeg-cancel",
+            command,
+        ] + [shlex.quote(arg) for arg in command_args]
+        run(
+            ssh_command + cancel_command,
+            shell=False,
+            stdin=DEVNULL,
+            stdout=DEVNULL,
+            stderr=DEVNULL,
+            timeout=5,
+        )
+    except Exception as exc:
+        log.debug(f"Remote cancel failed: {exc}")
+
+
 def cleanup(signum="", frame=""):
     """
     Clean up this processes stored transient data.
@@ -281,6 +311,7 @@ def cleanup(signum="", frame=""):
     global config
 
     stop_current_process()
+    cancel_remote()
     log.debug(f"Cleaning up after signal {signum} PID {config['current_pid']}")
 
     with dbconn(config) as cur:
@@ -292,6 +323,8 @@ def cleanup(signum="", frame=""):
             f"DELETE FROM processes WHERE process_id = {SQL_VAR_SIGN}",
             (config["current_pid"],),
         )
+    if signum != "":
+        os._exit(128 + int(signum))
 
 
 def generate_ssh_command(config, target_hostname):
@@ -548,9 +581,14 @@ def run_remote_command(
             (target_hid, config["current_pid"], "active"),
         )
 
-    return run_command(
-        rffmpeg_ssh_command + rffmpeg_command, stdin, stdout, stderr
-    )
+    global ACTIVE_REMOTE
+    ACTIVE_REMOTE = (config, target_hostname, mapped_cmd or command, list(command_args))
+    try:
+        return run_command(
+            rffmpeg_ssh_command + rffmpeg_command, stdin, stdout, stderr
+        )
+    finally:
+        ACTIVE_REMOTE = None
 
 
 def run_remote_ffmpeg(
