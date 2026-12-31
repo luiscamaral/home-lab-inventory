@@ -72,3 +72,63 @@ mappings:
     ipaddr: 192.168.0.23
     hostname: dji-rc2-controller-1
     descr: "DJI RC2 controller - slot reclaimed from firetv-daviandre 2026-08-17"
+  # Bad-name fixes, added 2026-12-31. These clients send DHCP hostnames with
+  # spaces, underscores or apostrophes ("bad name in /var/dhcpd/var/db/dhcpd.leases").
+  # Hostnames below are valid DNS labels; the original client names are kept in descr.
+  # A static mapping does NOT change client-hostname in the lease file. The log
+  # line stops only after each device is renamed in its own app/firmware.
+  # Andre's room TV (Android, GUEST 192.168.128.55). An older HOME mapping exists
+  # at 192.168.0.78; it is kept and its descr now carries the original name.
+  # descr drops the apostrophe: pfSense stores it as &apos; inside CDATA and the
+  # sync script cannot round-trip that.
+  - interface: opt2
+    mac: "84:3e:1d:83:80:65"
+    ipaddr: 192.168.0.78
+    hostname: TV-BedroomA
+    descr: "Andre room TV"
+  - interface: opt4
+    mac: "84:3e:1d:83:80:65"
+    ipaddr: 192.168.128.62
+    hostname: andre-room-tv
+    descr: "Andre room TV"
+  # Smart Cat Litter Box C20 (HOME 192.168.15.249).
+  - interface: opt2
+    mac: "50:78:7d:4c:30:94"
+    ipaddr: 192.168.15.239
+    hostname: cat-litter-box-c20
+    descr: "Smart Cat Litter Box C20"
+  # Meross Smart Garage. Older HOME mapping (bad hostname Meross_Smart_Garage) kept
+  # with a valid hostname; the device now leases on IoT 192.168.16.151.
+  - interface: opt2
+    mac: "48:e1:e9:51:0d:51"
+    ipaddr: 192.168.2.80
+    hostname: meross-smart-garage-home
+    descr: "Meross_Smart_Garage"
+  - interface: opt5
+    mac: "48:e1:e9:51:0d:51"
+    ipaddr: 192.168.16.141
+    hostname: meross-smart-garage
+    descr: "Meross_Smart_Garage"
+  # ESP32 device with default hostname ESP_554DDD (IoT 192.168.16.160).
+  - interface: opt5
+    mac: "2c:f4:32:55:4d:dd"
+    ipaddr: 192.168.16.140
+    hostname: esp-554ddd
+    descr: "ESP_554DDD"
+  # Three Meross Smart Plugs (IoT 192.168.16.237-239). Numbered by MAC until
+  # each gets a location name.
+  - interface: opt5
+    mac: "c4:e7:ae:00:bd:f6"
+    ipaddr: 192.168.16.142
+    hostname: meross-plug-1
+    descr: "Meross Smart Plug"
+  - interface: opt5
+    mac: "c4:e7:ae:00:b7:8a"
+    ipaddr: 192.168.16.143
+    hostname: meross-plug-2
+    descr: "Meross Smart Plug"
+  - interface: opt5
+    mac: "c4:e7:ae:00:bf:db"
+    ipaddr: 192.168.16.144
+    hostname: meross-plug-3
+    descr: "Meross Smart Plug"
