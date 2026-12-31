@@ -14,12 +14,22 @@ History
 
 """
 
+import ctypes
 import os
+import signal
 import sys
 import shlex
 import logging
 import logging.handlers
 from typing import List
+
+def _exit_with_parent() -> None:
+    parent_pid = os.getppid()
+    libc = ctypes.CDLL("libc.so.6", use_errno=True)
+    if libc.prctl(1, signal.SIGKILL, 0, 0, 0) != 0:
+        raise OSError(ctypes.get_errno(), "PR_SET_PDEATHSIG failed")
+    if parent_pid == 1 or os.getppid() != parent_pid:
+        sys.exit(125)
 
 # ---------------------------------------------------------------------------
 # Logging utilities
@@ -137,6 +147,7 @@ def main() -> None:
         log_info(f"Running command {req_cmd}")
         # Ensure the argument list uses the resolved binary path as argv[0]
         args[0] = bin_path
+        _exit_with_parent()
         # Replace the current process with the requested command without PATH lookup
         os.execv(bin_path, args)
         # execv only returns on failure

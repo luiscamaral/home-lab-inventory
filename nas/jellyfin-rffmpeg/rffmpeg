@@ -21,6 +21,7 @@
 ###############################################################################
 
 import click
+import ctypes
 import logging
 import os
 import signal
@@ -30,17 +31,30 @@ import yaml
 
 from contextlib import contextmanager
 from grp import getgrnam
+from ipaddress import IPv4Address
 from pathlib import Path
 from pwd import getpwnam
-from re import finditer, search
-from sqlite3 import connect as sqlite_connect
-from subprocess import DEVNULL, PIPE, Popen, run
+from re import finditer
+from sqlite3 import OperationalError, connect as sqlite_connect
+from subprocess import DEVNULL, Popen, run
 from time import sleep
 from datetime import datetime
 
 
 # Set up the logger
 log = logging.getLogger("rffmpeg")
+
+try:
+    _LIBC = ctypes.CDLL("libc.so.6", use_errno=True)
+except OSError:
+    _LIBC = None
+
+
+def exit_with_parent(parent_pid):
+    if _LIBC.prctl(1, signal.SIGKILL, 0, 0, 0) != 0:
+        os._exit(125)
+    if os.getppid() != parent_pid:
+        os._exit(125)
 
 
 # Use Postgresql if specified, otherwise use SQLite
@@ -80,12 +94,15 @@ def dbconn(config, init = False):
         if not init and not Path(config["db_path"]).is_file():
             fail(f"Failed to find database '{config['db_path']}' - did you forget to run 'rffmpeg init' or add all env vars for Postgresql?")
         log.debug("Using SQLite as database.")
-        conn = sqlite_connect(config["db_path"])
-        conn.execute("PRAGMA foreign_keys = 1")
-        cur = conn.cursor()
-        yield cur
-        conn.commit()
-        conn.close()
+        conn = sqlite_connect(config["db_path"], timeout=3)
+        try:
+            conn.execute("PRAGMA foreign_keys = 1")
+            if init:
+                conn.execute("PRAGMA journal_mode = WAL")
+            with conn:
+                yield conn.cursor()
+        finally:
+            conn.close()
         log.debug("SQLite connection closed.")
     elif DB_TYPE == "POSTGRES":
         conn = None
@@ -179,18 +196,17 @@ def load_config():
 
     # Parse the keys from the state group
     config["state_dir"] = config_directories.get("state", "/var/lib/rffmpeg")
-    config["persist_dir"] = config_directories.get("persist", "/run/shm")
     config["dir_owner"] = config_directories.get("owner", "jellyfin")
     config["dir_group"] = config_directories.get("group", "sudo")
 
     # Parse the keys from the remote group
+    config["worker_host"] = config_remote.get("host")
     config["remote_user"] = config_remote.get("user", "")
     config["remote_args"] = config_remote.get(
         "args", ["-i", "/var/lib/jellyfin/.ssh/id_rsa"]
     )
     if config["remote_args"] is None:
         config["remote_args"] = []
-    config["persist_time"] = config_remote.get("persist", 300)
 
     # Parse the keys from the commands group
     config["ssh_command"] = config_commands.get("ssh", "/usr/bin/ssh")
@@ -202,12 +218,6 @@ def load_config():
     )
     config["ffprobe_command"] = config_commands.get(
         "ffprobe", "/usr/lib/jellyfin-ffmpeg/ffprobe"
-    )
-    config["fallback_ffmpeg_command"] = config_commands.get(
-        "fallback_ffmpeg", "/usr/lib/jellyfin-ffmpeg/ffmpeg"
-    )
-    config["fallback_ffprobe_command"] = config_commands.get(
-        "fallback_ffprobe", "/usr/lib/jellyfin-ffmpeg/ffprobe"
     )
 
     # Set the database path
@@ -232,20 +242,19 @@ def load_config():
     return config
 
 
-# Local patch (home-lab-inventory): NAS paths that the rffmpeg worker container can
-# read over NFS. A command that references any other /volume2 path runs on the
-# local fallback binary instead of failing on the worker.
+# These NAS paths must also exist in the worker container.
 WORKER_EXPORTED_PATHS = (
     "/volume2/video",
     "/volume2/@appdata/ContainerManager/all_shares/video",
     "/volume2/@appdata/jellyfin",
     "/volume2/servers/dockermaster/jellyfin-rffmpeg",
+    "/volume2/homes/andre/pineapple",
 )
 
 
 def path_is_worker_exported(arg):
     for match in finditer(r"/volume2/[^\s\"'\\,]+", arg):
-        path = match.group(0)
+        path = os.path.normpath(match.group(0))
         if not any(
             path == prefix or path.startswith(prefix + "/")
             for prefix in WORKER_EXPORTED_PATHS
@@ -314,17 +323,21 @@ def cleanup(signum="", frame=""):
     cancel_remote()
     log.debug(f"Cleaning up after signal {signum} PID {config['current_pid']}")
 
-    with dbconn(config) as cur:
-        cur.execute(
-            f"DELETE FROM states WHERE process_id = {SQL_VAR_SIGN}",
-            (config["current_pid"],),
-        )
-        cur.execute(
-            f"DELETE FROM processes WHERE process_id = {SQL_VAR_SIGN}",
-            (config["current_pid"],),
-        )
-    if signum != "":
-        os._exit(128 + int(signum))
+    try:
+        with dbconn(config) as cur:
+            cur.execute(
+                f"DELETE FROM states WHERE process_id = {SQL_VAR_SIGN}",
+                (config["current_pid"],),
+            )
+            cur.execute(
+                f"DELETE FROM processes WHERE process_id = {SQL_VAR_SIGN}",
+                (config["current_pid"],),
+            )
+    except OperationalError as exc:
+        log.warning("Could not clear rffmpeg status: %s", exc)
+    finally:
+        if signum != "":
+            os._exit(128 + int(signum))
 
 
 def generate_ssh_command(config, target_hostname):
@@ -336,21 +349,18 @@ def generate_ssh_command(config, target_hostname):
     # Add SSH component
     ssh_command.append(config["ssh_command"])
     ssh_command.append("-q")
-    ssh_command.append("-t")
+    ssh_command.append("-T")
 
     # Set our connection details
-    ssh_command.extend(["-o", "ConnectTimeout=1"])
+    ssh_command.extend(["-o", "BatchMode=yes"])
+    ssh_command.extend(["-o", "ConnectTimeout=3"])
     ssh_command.extend(["-o", "ConnectionAttempts=1"])
+    ssh_command.extend(["-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=3"])
     ssh_command.extend(["-o", "StrictHostKeyChecking=no"])
     ssh_command.extend(["-o", "UserKnownHostsFile=/dev/null"])
 
-    # Use SSH control persistence to keep sessions alive for subsequent commands
-    if config["persist_time"] > 0:
-        ssh_command.extend(["-o", "ControlMaster=auto"])
-        ssh_command.extend(
-            ["-o", f"ControlPath={config['persist_dir']}/ssh-%r@%h:%p"]
-        )
-        ssh_command.extend(["-o", f"ControlPersist={config['persist_time']}"])
+    # A dead SSH client must close its own connection to the worker.
+    ssh_command.extend(["-o", "ControlMaster=no", "-o", "ControlPath=none"])
 
     # Add the remote config args
     for arg in config["remote_args"]:
@@ -368,6 +378,7 @@ def run_command(command, stdin, stdout, stderr):
     Execute the command using subprocess.
     """
     global CURRENT_PROCESS
+    parent_pid = os.getpid()
     p = Popen(
         command,
         shell=False,
@@ -377,6 +388,7 @@ def run_command(command, stdin, stdout, stderr):
         stdout=stdout,
         stderr=stderr,
         start_new_session=True,
+        preexec_fn=(lambda: exit_with_parent(parent_pid)) if _LIBC is not None else None,
     )
     CURRENT_PROCESS = p
     try:
@@ -388,155 +400,22 @@ def run_command(command, stdin, stdout, stderr):
 
 
 def get_target_host(config):
-    """
-    Determine an optimal target host via data on currently active processes and states.
-    """
-    log.debug("Determining optimal target host")
-    # Select all hosts and active processes from the database
-    with dbconn(config) as cur:
-        cur.execute("SELECT * FROM hosts")
-        hosts = cur.fetchall()
-        cur.execute("SELECT * FROM processes")
-        processes = cur.fetchall()
-
-    # Generate a mapping dictionary of hosts and processes
-    host_mappings = dict()
-    for host in hosts:
-        hid, servername, hostname, weight, created = host
-
-        # Get the latest state
-        with dbconn(config) as cur:
-            cur.execute(
-                f"SELECT * FROM states WHERE host_id = {SQL_VAR_SIGN} ORDER BY id DESC",
-                (hid,),
-            )
-            current_state = cur.fetchone()
-
-        if not current_state:
-            current_state = "idle"
-            marking_pid = "N/A"
-        else:
-            sid, host_id, process_id, state = current_state
-            current_state = state
-            marking_pid = process_id
-
-        # Create the mappings entry
-        host_mappings[hid] = {
-            "hostname": hostname,
-            "weight": weight,
-            "servername": servername,
-            "current_state": current_state,
-            "marking_pid": marking_pid,
-            "commands": [proc[2] for proc in processes if proc[1] == hid],
-        }
-
-    lowest_count = 9999
-    target_hid = None
-    target_hostname = None
-    target_servername = None
-    # For each host in the mapping, let's determine if it is suitable
-    for hid, host in host_mappings.items():
-        log.debug(f"Trying host ID {hid} '{host['hostname']}'")
-        # If it's marked as bad, continue
-        if host["current_state"] == "bad":
-            log.debug(f"Host previously marked bad by PID {host['marking_pid']}")
-            continue
-
-        # Try to connect to the host and run a very quick command to determine if it is workable
-        if host["hostname"] not in ["localhost", "127.0.0.1"]:
-            log.debug("Running SSH test")
-            test_ssh_command = generate_ssh_command(config, host["hostname"])
-            test_ssh_command.remove("-q")
-            test_ssh_command = [arg.replace('@', '', 1) if arg.startswith('@') else arg for arg in test_ssh_command]
-            test_ffmpeg_command = [config["ffmpeg_command"], "-version"]
-            ret = run_command(test_ssh_command + test_ffmpeg_command, PIPE, PIPE, PIPE)
-            if ret.returncode != 0:
-                # Mark the host as bad
-                log.warning(f"Marking host {host['hostname']} ({host['servername']}) as bad due to retcode {ret.returncode}")
-                log.debug(f"SSH test command was: {' '.join(test_ssh_command + test_ffmpeg_command)}")
-                log.debug(f"SSH test command stdout: {ret.stdout}")
-                log.debug(f"SSH test command stderr: {ret.stderr}")
-                with dbconn(config) as cur:
-                    cur.execute(
-                        f"INSERT INTO states (host_id, process_id, state) VALUES ({SQL_VAR_SIGN}, {SQL_VAR_SIGN}, {SQL_VAR_SIGN})",
-                        (hid, config["current_pid"], "bad"),
-                    )
-                continue
-            log.debug(f"SSH test succeeded with retcode {ret.returncode}")
-
-        # If the host state is idle, we can use it immediately
-        if host["current_state"] == "idle":
-            target_hid = hid
-            target_hostname = host["hostname"]
-            target_servername = host["servername"]
-            log.debug("Selecting host as idle")
-            break
-
-        # Get the modified count of the host
-        raw_proc_count = len(host["commands"])
-        weighted_proc_count = raw_proc_count // host["weight"]
-
-        # If this host is currently the least used, provisionally set it as the target
-        if weighted_proc_count < lowest_count:
-            lowest_count = weighted_proc_count
-            target_hid = hid
-            target_hostname = host["hostname"]
-            target_servername = host["servername"]
-            log.debug(f"Selecting host as current lowest proc count (raw count: {raw_proc_count}, weighted count: {weighted_proc_count})")
-
-    log.debug(f"Found optimal host ID {target_hid} '{target_hostname}' ({target_servername})")
-    return target_hid, target_hostname, target_servername
-
-
-def run_local_command(config, target_hid, command, command_args, stderr_as_stdout = False, mapped_cmd = None):
-    """
-    Run command locally, either because "localhost" is the target host, or because no good target
-    host was found by get_target_host().
-    """
-    rffmpeg_command = [mapped_cmd or command]
-
-    # Prepare our default stdin/stdout/stderr
-    stdin = sys.stdin
-    stderr = sys.stderr
-
-    if stderr_as_stdout:
-        stdout = sys.stderr
-    else:
-        stdout = sys.stdout
-
-    # Append all the passed arguments directly
-    for arg in command_args:
-        rffmpeg_command.append(f"{arg}")
-
-    log.info("Running command on host 'localhost'")
-    log.debug(f"Local command: {' '.join(rffmpeg_command)}")
-
-    if target_hid is None:
-        target_hid = 0
-        log.debug(f"Could not find any host, using fallback 'localhost'")
+    try:
+        worker = IPv4Address(config["worker_host"])
+    except ValueError:
+        fail("Set remote.host to the worker IPv4 address. Local execution is disabled.")
+    if worker.is_loopback or worker.is_unspecified or worker.is_multicast:
+        fail("Set remote.host to a remote worker address. Local execution is disabled.")
 
     with dbconn(config) as cur:
         cur.execute(
-            f"INSERT INTO processes (host_id, process_id, cmd) VALUES ({SQL_VAR_SIGN}, {SQL_VAR_SIGN}, {SQL_VAR_SIGN})",
-            (target_hid, config["current_pid"], command + ' ' + ' '.join(command_args)),
+            f"SELECT id, hostname, servername FROM hosts WHERE hostname = {SQL_VAR_SIGN} ORDER BY id",
+            (str(worker),),
         )
-        cur.execute(
-            f"INSERT INTO states (host_id, process_id, state) VALUES ({SQL_VAR_SIGN}, {SQL_VAR_SIGN}, {SQL_VAR_SIGN})",
-            (target_hid, config["current_pid"], "active"),
-        )
-
-    return run_command(rffmpeg_command, stdin, stdout, stderr)
-
-
-def run_local_ffmpeg(config, target_hid, ffmpeg_args):
-    """
-    Run ffmpeg locally, either because "localhost" is the target host, or because no good target
-    host was found by get_target_host().
-    """
-    if "ffprobe" in cmd_name:
-        return run_local_command(config, target_hid, cmd_name, ffmpeg_args, mapped_cmd=config["fallback_ffprobe_command"])
-    else:
-        return run_local_command(config, target_hid, cmd_name, ffmpeg_args, stderr_as_stdout=not any(item in config["special_flags"] for item in ffmpeg_args), mapped_cmd=config["fallback_ffmpeg_command"])
+        target = cur.fetchone()
+    if not target:
+        fail(f"Worker {worker} is missing from the rffmpeg database. Local execution is disabled.")
+    return target
 
 
 def run_remote_command(
@@ -644,35 +523,17 @@ def run_ffmpeg(config, ffmpeg_args):
 
     log.info(f"Starting rffmpeg as {cmd_name} with args: {' '.join(ffmpeg_args)}")
 
-    if all(path_is_worker_exported(arg) for arg in ffmpeg_args):
-        target_hid, target_hostname, target_servername = get_target_host(config)
-    else:
-        log.info(
-            "Command references a path not exported to the worker; using local fallback"
-        )
-        target_hid, target_hostname, target_servername = (
-            None,
-            "localhost",
-            "localhost (fallback)",
-        )
+    if not all(path_is_worker_exported(arg) for arg in ffmpeg_args):
+        fail("Command references a path not exported to the worker. Local execution is disabled.")
 
+    target = get_target_host(config)
     try:
-        returncode = 200
-        if not target_hostname or target_hostname == "localhost":
-            ret = run_local_ffmpeg(config, None, ffmpeg_args)
-            returncode = ret.returncode
-        else:
-            ret = run_remote_ffmpeg(
-                config, target_hid, target_hostname, target_servername, ffmpeg_args
-            )
-            returncode = ret.returncode
+        result = run_remote_ffmpeg(config, *target, ffmpeg_args)
     finally:
         cleanup()
-        if returncode == 0:
-            log.info(f"Finished rffmpeg with return code {ret.returncode}")
-        else:
-            log.error(f"Finished rffmpeg with return code {ret.returncode}")
-        exit(returncode)
+    log.log(logging.ERROR if result.returncode else logging.INFO,
+            "Finished rffmpeg with return code %s", result.returncode)
+    exit(result.returncode)
 
 
 def run_control(config):
@@ -805,24 +666,7 @@ def run_control(config):
             cur.execute("SELECT * FROM states")
             states = cur.fetchall()
 
-        # Determine if there are any fallback processes running
-        fallback_processes = list()
-        for process in processes:
-            pid, host_id, process_id, cmd = process
-            if host_id == 0:
-                fallback_processes.append(process)
-
-        # Generate a mapping dictionary of hosts and processes
         host_mappings = dict()
-
-        if len(fallback_processes) > 0:
-            host_mappings[0] = {
-                "hostname": "localhost (fallback)",
-                "servername": "localhost (fallback)",
-                "weight": 0,
-                "current_state": "fallback",
-                "commands": fallback_processes,
-            }
 
         for host in hosts:
             hid, servername, hostname, weight, created = host
@@ -1021,22 +865,13 @@ def run_control(config):
 
         log.info(f"Starting rffmpeg as {command} with args: {' '.join(command_args)}")
 
-        target_hid, target_hostname, target_servername = get_target_host(config)
-
-        if not target_hostname or target_hostname == "localhost":
-            ret = run_local_command(config, target_hid, command, command_args)
-        else:
+        target = get_target_host(config)
+        try:
             ret = run_remote_command(
-                config,
-                target_hid,
-                target_hostname,
-                target_servername,
-                command,
-                command_args,
-                stderr_as_stdout=stderr_as_stdout
+                config, *target, command, command_args, stderr_as_stdout=stderr_as_stdout
             )
-
-        cleanup()
+        finally:
+            cleanup()
         if ret.returncode == 0:
             log.info(f"Finished rffmpeg with return code {ret.returncode}")
         else:

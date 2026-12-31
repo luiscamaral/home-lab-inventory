@@ -15,15 +15,13 @@ rffmpeg:
 
   directories:
     state: "/volume2/@apphome/jellyfin/rffmpeg-state"
-    persist: "/volume2/@apphome/jellyfin/rffmpeg-persist"
     owner: "sc-jellyfin"
     group: "synocommunity"
 
   remote:
     # SSH user created inside the jellyfin-rffmpeg-worker container.
     user: "jellyfin"
-    # Keep an SSH ControlMaster socket for 300 seconds between ffmpeg calls.
-    persist: 300
+    host: "192.168.48.45"
     args:
       - "-p"
       - "2222"
@@ -35,7 +33,3 @@ rffmpeg:
     # Paths inside the worker image (official jellyfin-ffmpeg).
     ffmpeg: "/usr/lib/jellyfin-ffmpeg/ffmpeg"
     ffprobe: "/usr/lib/jellyfin-ffmpeg/ffprobe"
-    # Local fallback on the NAS (SynoCommunity ffmpeg8) for unexported paths
-    # or when the worker host is unreachable.
-    fallback_ffmpeg: "/var/packages/ffmpeg8/target/bin/ffmpeg"
-    fallback_ffprobe: "/var/packages/ffmpeg8/target/bin/ffprobe"

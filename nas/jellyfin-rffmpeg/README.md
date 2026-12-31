@@ -11,21 +11,21 @@ over NFS. No media files are copied.
 - Project: `joshuaboniface/rffmpeg` (GPL-3.0)
 - Pinned commit: `f54ac843c7c8a157562e7ce37aaebbc5cb41354e` (2025-11-03)
 
-`rffmpeg` is the upstream script with three small local changes:
+The NAS wrapper sends jobs only to `remote.host`. If the worker is down or an input path is not shared,
+Jellyfin gets an error. The wrapper never runs FFmpeg or FFprobe on the NAS. A failed SSH call does not
+mark the worker unavailable for later jobs.
 
-1. If a command references a NAS path outside the NFS exports the worker can see, the script uses the
-   local fallback (`/var/packages/ffmpeg8/target/bin/ffmpeg`). This keeps the `Pineapple-Shows` library
-   working without exporting `/volume2/homes`.
-2. The control-mode check looks at the script basename, so a symlink named `ffmpeg` still works if its
-   directory path contains the word `rffmpeg`.
-3. The SSH child runs in its own process group. On SIGTERM or another cancel signal, the script sends
-   SIGTERM to that group and also asks the worker (`rffmpeg-cancel`) to stop the exact remote `ffmpeg`
-   command line, so the remote process does not continue after Jellyfin cancels a job. The process exits
-   on the signal after cleanup.
+Each job uses its own SSH connection. The NAS wrapper terminates its SSH child when it exits on a signal.
+It also asks the worker to stop the remote job. Linux parent-death signals cover abrupt process exits.
+SSH keepalives help release jobs if the connection breaks. A hard NFS mount can still delay process exit
+until the NAS replies.
+
+`Pineapple-Shows` uses a read-only NFS export for dockerserver-1. The export covers only
+`/volume2/homes/andre/pineapple`, not the whole home directory.
 
 ## Files
 
-- `rffmpeg`: upstream wrapper with the three local changes.
+- `rffmpeg`: upstream wrapper with local changes for worker-only processing and cancellation.
 - `rffmpeg.yml`: config deployed to `/etc/rffmpeg/rffmpeg.yml`.
 - `trickplay.yml`: Jellyfin `TrickplayOptions` tuning deployed to `system.xml`
   (`ProcessThreads: 8`, `ProcessPriority: Normal`).
@@ -35,10 +35,14 @@ The Docker worker image and its SSH `ForceCommand` live in
 
 ## Apply and rollback
 
+Apply the NFS export, the dockerserver-1 mount, and the Portainer stack before you apply the NAS wrapper.
+Check that `/nfs/pineapple` is a live NFS mount on dockerserver-1. Check that the worker can read a media
+file from it before you start Jellyfin.
+
 ```bash
 scripts/sync-nas-jellyfin-rffmpeg.py             # dry run
 scripts/sync-nas-jellyfin-rffmpeg.py --apply     # install on NAS and restart Jellyfin
-scripts/sync-nas-jellyfin-rffmpeg.py --revert    # restore original Jellyfin config and restart
+# Do not use --revert for worker-only operation. It restores NAS FFmpeg.
 ```
 
 The script installs a small Python 3.8 virtual environment for `click` and `PyYAML` in the

@@ -1,6 +1,6 @@
 # Jellyfin rffmpeg worker image.
 # Source: dockerserver-1/docker/jellyfin-rffmpeg-worker/
-# Build and push to zot.d.lcamaral.com/homelab/jellyfin-rffmpeg-worker:8.1.3-2-rffmpeg1.
+# Build and push to zot.d.lcamaral.com/homelab/jellyfin-rffmpeg-worker:8.1.3-2-rffmpeg3.
 #
 # A slim Debian base keeps the image small. It installs only jellyfin-ffmpeg8
 # (the same ffmpeg 8.1.3 Jellyfin 12.4 uses), openssh-server, and python3 for

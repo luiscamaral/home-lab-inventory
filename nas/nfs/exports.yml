@@ -71,6 +71,12 @@ exports:
       - host: 192.168.48.44/30
         options: ro,async,no_wdelay,crossmnt,insecure,all_squash,insecure_locks,sec=sys,anonuid=187774,anongid=207066
 
+  # Give only dockerserver-1 read access to the Pineapple media directory.
+  - path: /volume2/homes/andre/pineapple
+    clients:
+      - host: 192.168.48.45
+        options: ro,sync,all_squash,sec=sys,anonuid=187774,anongid=65538
+
   - path: /volume2/files
     clients:
       - host: 192.168.0.0/24
