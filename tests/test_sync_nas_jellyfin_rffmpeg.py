@@ -5,6 +5,7 @@ import sys
 import unittest
 from pathlib import Path
 from unittest import mock
+from xml.etree import ElementTree
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT_PATH = REPO_ROOT / "scripts" / "sync-nas-jellyfin-rffmpeg.py"
@@ -53,29 +54,43 @@ class TestRender(unittest.TestCase):
     def test_load_trickplay_config(self):
         self.assertEqual(
             mod.load_trickplay_config(
-                "process_threads: 8\nprocess_priority: Normal\n"
+                "process_threads: 8\nprocess_priority: Normal\nimage_extraction_timeout_ms: 120000\n"
             ),
-            (8, "Normal"),
+            (8, "Normal", 120000),
         )
         with self.assertRaises(mod.ConfigError):
             mod.load_trickplay_config("process_threads: 0\nprocess_priority: Normal\n")
         with self.assertRaises(mod.ConfigError):
             mod.load_trickplay_config("process_threads: 4\nprocess_priority: Urgent\n")
+        with self.assertRaises(mod.ConfigError):
+            mod.load_trickplay_config(
+                "process_threads: 8\nprocess_priority: Normal\nimage_extraction_timeout_ms: -1\n"
+            )
 
     def test_render_system_xml_updates_trickplay_options(self):
         original = (
             '<?xml version="1.0" encoding="utf-8"?>\n'
             "<ServerConfiguration>\n"
+            "  <ImageExtractionTimeoutMs>0</ImageExtractionTimeoutMs>\n"
             "  <TrickplayOptions>\n"
             "    <ProcessPriority>BelowNormal</ProcessPriority>\n"
             "    <ProcessThreads>1</ProcessThreads>\n"
             "  </TrickplayOptions>\n"
             "</ServerConfiguration>\n"
         )
-        out = mod.render_system_xml(original, 8, "Normal")
+        out = mod.render_system_xml(original, 8, "Normal", 120000)
         self.assertIn("<ProcessPriority>Normal</ProcessPriority>", out)
         self.assertIn("<ProcessThreads>8</ProcessThreads>", out)
-        self.assertEqual(out, mod.render_system_xml(out, 8, "Normal"))
+        self.assertEqual(ElementTree.fromstring(out).findtext("ImageExtractionTimeoutMs"), "120000")
+        self.assertEqual(out, mod.render_system_xml(out, 8, "Normal", 120000))
+        rollback = mod.render_system_xml(out, 8, "Normal", 0)
+        self.assertEqual(ElementTree.fromstring(rollback).findtext("ImageExtractionTimeoutMs"), "0")
+
+    def test_render_system_xml_rejects_missing_timeout(self):
+        xml = "<ServerConfiguration><ProcessThreads>8</ProcessThreads>" \
+              "<ProcessPriority>Normal</ProcessPriority></ServerConfiguration>"
+        with self.assertRaises(mod.ConfigError):
+            mod.render_system_xml(xml, 8, "Normal", 120000)
 
     def test_validate_private_key(self):
         begin = "-----BEGIN " + "OPENSSH PRIVATE KEY-----"
@@ -130,6 +145,7 @@ class TestComputePlan(unittest.TestCase):
         system = (
             '<?xml version="1.0" encoding="utf-8"?>\n'
             "<ServerConfiguration>\n"
+            "  <ImageExtractionTimeoutMs>0</ImageExtractionTimeoutMs>\n"
             "  <TrickplayOptions>\n"
             "    <ProcessPriority>BelowNormal</ProcessPriority>\n"
             "    <ProcessThreads>1</ProcessThreads>\n"
@@ -167,6 +183,7 @@ class TestComputePlan(unittest.TestCase):
         system_desired = mod.render_system_xml(
             '<?xml version="1.0" encoding="utf-8"?>\n'
             "<ServerConfiguration>\n"
+            "  <ImageExtractionTimeoutMs>0</ImageExtractionTimeoutMs>\n"
             "  <TrickplayOptions>\n"
             "    <ProcessPriority>BelowNormal</ProcessPriority>\n"
             "    <ProcessThreads>1</ProcessThreads>\n"
@@ -174,6 +191,7 @@ class TestComputePlan(unittest.TestCase):
             "</ServerConfiguration>\n",
             8,
             "Normal",
+            120000,
         )
         fake = FakeRemote(
             files={
@@ -189,6 +207,37 @@ class TestComputePlan(unittest.TestCase):
         )
         plan, _ = mod.compute_plan(fake)
         self.assertEqual(plan.items, [])
+
+
+class TestSystemOnly(unittest.TestCase):
+    def test_updates_config_and_restarts_without_reinstalling_wrapper(self):
+        remote = mock.Mock(spec=mod.Remote)
+        remote.read_file.side_effect = ["before", "after"]
+        plan = mod.Plan(["update system.xml"])
+        state = {"live_system": "before", "system_xml": "after"}
+        self.assertEqual(mod.apply_plan(remote, plan, state), 0)
+        self.assertEqual(remote.synopkg.call_args_list, [mock.call("stop"), mock.call("start")])
+        remote.copy_backup.assert_called_once_with(mod.SYSTEM_XML, mock.ANY)
+        remote.replace_in_place.assert_called_once_with(mod.SYSTEM_XML, "after")
+        remote.install.assert_not_called()
+        remote.run_sudo_checked.assert_not_called()
+
+    def test_failed_write_restores_backup_before_restarting(self):
+        remote = mock.Mock(spec=mod.Remote)
+        remote.read_file.side_effect = ["before", "before"]
+        remote.replace_in_place.side_effect = SystemExit("write failed")
+        with self.assertRaisesRegex(SystemExit, "write failed"):
+            mod.apply_system_only(remote, {"live_system": "before", "system_xml": "after"})
+        remote.run_sudo_checked.assert_called_once_with(mock.ANY, "restoring system.xml")
+        self.assertEqual(remote.synopkg.call_args_list, [mock.call("stop"), mock.call("start")])
+
+    def test_refuses_unrelated_drift(self):
+        remote = mock.Mock(spec=mod.Remote)
+        plan = mod.Plan(["update system.xml", "install wrapper"])
+        with mock.patch.object(mod, "compute_plan", return_value=(plan, {})):
+            with self.assertRaisesRegex(SystemExit, "outside system.xml"):
+                mod.cmd_apply(remote, system_only=True)
+        remote.synopkg.assert_not_called()
 
 
 if __name__ == "__main__":

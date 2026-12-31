@@ -28,7 +28,8 @@ until the NAS replies.
 - `rffmpeg`: upstream wrapper with local changes for worker-only processing and cancellation.
 - `rffmpeg.yml`: config deployed to `/etc/rffmpeg/rffmpeg.yml`.
 - `trickplay.yml`: Jellyfin `TrickplayOptions` tuning deployed to `system.xml`
-  (`ProcessThreads: 8`, `ProcessPriority: Normal`).
+  (`ProcessThreads: 8`, `ProcessPriority: Normal`). It also sets `ImageExtractionTimeoutMs: 120000`
+  in `system.xml`. Jellyfin waits 120 seconds for new thumbnail files before it stops an unresponsive job.
 
 The Docker worker image and its SSH `ForceCommand` live in
 `dockerserver-1/docker/jellyfin-rffmpeg-worker/`.
