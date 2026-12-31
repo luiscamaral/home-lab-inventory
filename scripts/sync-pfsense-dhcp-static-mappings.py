@@ -42,6 +42,7 @@ Workflow:
 from __future__ import annotations
 
 import argparse
+import html
 import json
 import subprocess
 import sys
@@ -191,8 +192,14 @@ def php_run(payload: dict) -> dict:
 
 
 def _text(el, tag: str) -> str:
+    """Return a field as pfSense sees it.
+
+    pfSense entity-encodes text inside CDATA when it writes config.xml and decodes it when it loads it.
+    The PHP writer gets decoded text, so the reader must decode too. Without this, "Livia's" stored as
+    "Livia&apos;s" looked like drift, and writing the raw form back added another "&amp;" (2026-12-16).
+    """
     child = el.find(tag)
-    return (child.text or "").strip() if child is not None and child.text else ""
+    return html.unescape(child.text.strip()) if child is not None and child.text else ""
 
 
 def fetch_live() -> dict[tuple[str, str], dict]:

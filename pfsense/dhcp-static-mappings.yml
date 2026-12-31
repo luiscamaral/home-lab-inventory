@@ -41,14 +41,12 @@ mappings:
   # In 2026-12 all three advertise _ipp/_ipps over Bonjour, so a dnssd:// CUPS queue follows an address
   # change. A queue fixed to ipps://<ip>:631/ipp/print must be updated by hand when the address moves.
   # Epson XP-830. CUPS queue: ipps://192.168.0.90:631/ipp/print
-  # descr carries a literal "&apos;" because pfSense stored the apostrophe
-  # double-escaped inside CDATA. This manifest reproduces it to report zero drift.
-  # Do not "fix" it here unless you also PATCH the router.
+  # descr is the text pfSense shows. The sync script decodes the entities pfSense writes inside CDATA.
   - interface: opt2
     mac: "9c:ae:d3:81:fa:9e"
     ipaddr: 192.168.0.90
     hostname: EPSON81FA9E
-    descr: "Livia&apos;s Printer"
+    descr: "Livia's Printer"
   # HP OfficeJet Pro 7740. CUPS queue: ipps://192.168.0.91:631/ipp/print
   - interface: opt2
     mac: "b0:5c:da:bb:14:9d"
