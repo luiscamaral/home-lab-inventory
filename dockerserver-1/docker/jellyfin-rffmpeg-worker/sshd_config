@@ -16,6 +16,8 @@ PubkeyAuthentication yes
 AuthorizedKeysFile /etc/ssh/authorized_keys/%u
 StrictModes yes
 PermitEmptyPasswords no
+ClientAliveInterval 5
+ClientAliveCountMax 3
 
 AllowUsers jellyfin
 ForceCommand /usr/local/bin/limited-wrapper.py

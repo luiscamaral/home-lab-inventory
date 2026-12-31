@@ -53,7 +53,6 @@ RFFMPEG_BIN = f"{BIN_DIR}/rffmpeg"
 FFMPEG_LINK = f"{BIN_DIR}/ffmpeg"
 FFPROBE_LINK = f"{BIN_DIR}/ffprobe"
 STATE_DIR = f"{HOME_DIR}/rffmpeg-state"
-PERSIST_DIR = f"{HOME_DIR}/rffmpeg-persist"
 SSH_DIR = f"{HOME_DIR}/.ssh"
 KEY_PATH = f"{SSH_DIR}/rffmpeg_id_ed25519"
 BACKUP_DIR = f"{HOME_DIR}/backup"
@@ -315,7 +314,8 @@ class Remote:
         q_bin = shlex.quote(RFFMPEG_BIN)
         r = self.sudo(
             f"test -x {q_bin} && test -f {shlex.quote(STATE_DIR)}/rffmpeg.db && "
-            f"{q_py} {q_bin} status 2>/dev/null | grep -q {shlex.quote(WORKER_HOST)}")
+            f"sudo -u sc-jellyfin {q_py} {q_bin} status 2>/dev/null | "
+            f"grep -Fq {shlex.quote(WORKER_HOST)}")
         return r.returncode == 0
 
     def synopkg(self, action: str) -> None:
@@ -397,7 +397,6 @@ def apply_plan(remote: Remote, plan: Plan, state: dict) -> int:
         f"install -d -o sc-jellyfin -g synocommunity -m 0755 {shlex.quote(BIN_DIR)}; "
         f"install -d -o sc-jellyfin -g synocommunity -m 0700 {shlex.quote(SSH_DIR)}; "
         f"install -d -o sc-jellyfin -g synocommunity -m 0770 {shlex.quote(STATE_DIR)}; "
-        f"install -d -o sc-jellyfin -g synocommunity -m 0700 {shlex.quote(PERSIST_DIR)}; "
         f"install -d -o sc-jellyfin -g synocommunity -m 0775 {shlex.quote(SHARED_ROOT)}; "
         f"install -d -o sc-jellyfin -g synocommunity -m 0775 {shlex.quote(TMP_DIR)}; "
         f"install -d -o sc-jellyfin -g synocommunity -m 0775 {shlex.quote(TRANSCODE_DIR)}; "
@@ -446,12 +445,13 @@ def apply_plan(remote: Remote, plan: Plan, state: dict) -> int:
 
         print("  initialize rffmpeg database")
         q_py, q_bin = shlex.quote(VENV_PYTHON), shlex.quote(RFFMPEG_BIN)
+        init_db = (
+            f"umask 007; {q_py} {q_bin} init --no-root -y >/dev/null && "
+            f"{q_py} {q_bin} add --name {shlex.quote(WORKER_NAME)} "
+            f"--weight 1 {shlex.quote(WORKER_HOST)} >/dev/null"
+        )
         remote.run_sudo_checked(
-            f"{q_py} {q_bin} init -y >/dev/null && "
-            f"{q_py} {q_bin} add --name {shlex.quote(WORKER_NAME)} --weight 1 {shlex.quote(WORKER_HOST)} >/dev/null && "
-            f"chown -R sc-jellyfin:synocommunity {shlex.quote(STATE_DIR)} && "
-            f"chmod 0770 {shlex.quote(STATE_DIR)} && "
-            f"chmod 0660 {shlex.quote(STATE_DIR)}/rffmpeg.db",
+            f"sudo -u sc-jellyfin sh -c {shlex.quote(init_db)}",
             "initializing rffmpeg database")
     except SystemExit:
         print("  restart Jellyfin after failed apply")

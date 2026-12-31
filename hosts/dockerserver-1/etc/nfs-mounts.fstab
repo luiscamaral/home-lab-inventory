@@ -8,3 +8,4 @@
 192.168.1.50:/volume2/shared/02.Books/032.eBooks/calibre          /nfs/calibre        nfs   defaults,hard,nfsvers=4,timeo=60,retrans=5   1   1
 192.168.1.50:/volume2/video                                       /nfs/video          nfs   defaults,ro,hard,nfsvers=4,timeo=60,retrans=5   0   0
 192.168.1.50:/volume2/@appdata/jellyfin                           /nfs/jellyfin       nfs   defaults,ro,hard,nfsvers=4,timeo=60,retrans=5   0   0
+192.168.1.50:/volume2/homes/andre/pineapple                      /nfs/pineapple      nfs   defaults,ro,hard,nfsvers=4,timeo=60,retrans=5   0   0
