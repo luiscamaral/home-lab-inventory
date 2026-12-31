@@ -19,7 +19,9 @@ over NFS. No media files are copied.
 2. The control-mode check looks at the script basename, so a symlink named `ffmpeg` still works if its
    directory path contains the word `rffmpeg`.
 3. The SSH child runs in its own process group. On SIGTERM or another cancel signal, the script sends
-   SIGTERM to that group so the remote worker `ffmpeg` stops when Jellyfin cancels a job.
+   SIGTERM to that group and also asks the worker (`rffmpeg-cancel`) to stop the exact remote `ffmpeg`
+   command line, so the remote process does not continue after Jellyfin cancels a job. The process exits
+   on the signal after cleanup.
 
 ## Files
 

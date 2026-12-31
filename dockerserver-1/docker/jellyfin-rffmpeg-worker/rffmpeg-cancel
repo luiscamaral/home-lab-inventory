@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""Kill a remote ffmpeg process started by rffmpeg for one exact command line.
+
+Usage: rffmpeg-cancel <ffmpeg-path> [ffmpeg arguments...]
+The arguments after the script path are the exact argv of the process to stop.
+"""
+import os
+import signal
+import sys
+import time
+
+target = sys.argv[1:]
+if not target:
+    sys.exit(0)
+
+
+def cmdline(pid):
+    try:
+        with open(f"/proc/{pid}/cmdline", "rb") as handle:
+            raw = handle.read()
+    except OSError:
+        return []
+    return [part.decode(errors="replace") for part in raw.split(b"\0") if part]
+
+
+pids = []
+for name in os.listdir("/proc"):
+    if not name.isdigit():
+        continue
+    pid = int(name)
+    if pid == os.getpid():
+        continue
+    if cmdline(pid) == target:
+        pids.append(pid)
+
+for pid in pids:
+    try:
+        os.kill(pid, signal.SIGTERM)
+    except ProcessLookupError:
+        pass
+
+deadline = time.time() + 2
+while pids and time.time() < deadline:
+    pids = [pid for pid in pids if os.path.exists(f"/proc/{pid}")]
+    if not pids:
+        break
+    time.sleep(0.1)
+
+for pid in pids:
+    try:
+        os.kill(pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+
+sys.exit(0)

@@ -104,6 +104,7 @@ ALLOWED: List[str] = [
     "/usr/local/bin/ffprobe",
     "/usr/lib/jellyfin-ffmpeg/ffmpeg",
     "/usr/lib/jellyfin-ffmpeg/ffprobe",
+    "/usr/local/bin/rffmpeg-cancel",
 ]
 
 
