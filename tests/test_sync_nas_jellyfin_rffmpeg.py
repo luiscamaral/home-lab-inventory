@@ -50,6 +50,33 @@ class TestRender(unittest.TestCase):
         # Idempotent
         self.assertEqual(mod.render_encoding_xml(out), out)
 
+    def test_load_trickplay_config(self):
+        self.assertEqual(
+            mod.load_trickplay_config(
+                "process_threads: 8\nprocess_priority: Normal\n"
+            ),
+            (8, "Normal"),
+        )
+        with self.assertRaises(mod.ConfigError):
+            mod.load_trickplay_config("process_threads: 0\nprocess_priority: Normal\n")
+        with self.assertRaises(mod.ConfigError):
+            mod.load_trickplay_config("process_threads: 4\nprocess_priority: Urgent\n")
+
+    def test_render_system_xml_updates_trickplay_options(self):
+        original = (
+            '<?xml version="1.0" encoding="utf-8"?>\n'
+            "<ServerConfiguration>\n"
+            "  <TrickplayOptions>\n"
+            "    <ProcessPriority>BelowNormal</ProcessPriority>\n"
+            "    <ProcessThreads>1</ProcessThreads>\n"
+            "  </TrickplayOptions>\n"
+            "</ServerConfiguration>\n"
+        )
+        out = mod.render_system_xml(original, 8, "Normal")
+        self.assertIn("<ProcessPriority>Normal</ProcessPriority>", out)
+        self.assertIn("<ProcessThreads>8</ProcessThreads>", out)
+        self.assertEqual(out, mod.render_system_xml(out, 8, "Normal"))
+
     def test_validate_private_key(self):
         begin = "-----BEGIN " + "OPENSSH PRIVATE KEY-----"
         end = "-----END " + "OPENSSH PRIVATE KEY-----"
@@ -100,8 +127,17 @@ class TestComputePlan(unittest.TestCase):
             "  <EncodingThreadCount>-1</EncodingThreadCount>\n"
             "</EncodingOptions>\n"
         )
+        system = (
+            '<?xml version="1.0" encoding="utf-8"?>\n'
+            "<ServerConfiguration>\n"
+            "  <TrickplayOptions>\n"
+            "    <ProcessPriority>BelowNormal</ProcessPriority>\n"
+            "    <ProcessThreads>1</ProcessThreads>\n"
+            "  </TrickplayOptions>\n"
+            "</ServerConfiguration>\n"
+        )
         fake = FakeRemote(
-            files={mod.SERVICE_SETUP: service, mod.ENCODING_XML: encoding},
+            files={mod.SERVICE_SETUP: service, mod.ENCODING_XML: encoding, mod.SYSTEM_XML: system},
             venv_ok=False,
             db_ok=False,
         )
@@ -109,6 +145,7 @@ class TestComputePlan(unittest.TestCase):
         joined = "\n".join(plan.items)
         self.assertIn("create Python venv", joined)
         self.assertIn("update", joined)
+        self.assertIn("Trickplay ProcessThreads=8", joined)
         self.assertIn("rffmpeg database", joined)
 
     def test_no_changes_when_everything_matches(self):
@@ -127,10 +164,22 @@ class TestComputePlan(unittest.TestCase):
         rffmpeg_desired = mod.render_rffmpeg_script(
             mod.RFFMPEG_SRC.read_text()
         )
+        system_desired = mod.render_system_xml(
+            '<?xml version="1.0" encoding="utf-8"?>\n'
+            "<ServerConfiguration>\n"
+            "  <TrickplayOptions>\n"
+            "    <ProcessPriority>BelowNormal</ProcessPriority>\n"
+            "    <ProcessThreads>1</ProcessThreads>\n"
+            "  </TrickplayOptions>\n"
+            "</ServerConfiguration>\n",
+            8,
+            "Normal",
+        )
         fake = FakeRemote(
             files={
                 mod.SERVICE_SETUP: service_desired,
                 mod.ENCODING_XML: encoding_desired,
+                mod.SYSTEM_XML: system_desired,
                 mod.RFFMPEG_BIN: rffmpeg_desired,
                 mod.CONFIG_REMOTE: mod.CONFIG_SRC.read_text(),
                 mod.KEY_PATH: self.key,

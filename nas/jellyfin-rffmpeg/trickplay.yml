@@ -1,0 +1,10 @@
+---
+# Jellyfin TrickplayOptions tuning for nas (JellyOL).
+# Source of truth: nas/jellyfin-rffmpeg/trickplay.yml
+# Apply: scripts/sync-nas-jellyfin-rffmpeg.py --apply
+#
+# The rffmpeg worker handles trickplay. ProcessThreads is passed to ffmpeg as
+# "-threads N". Higher threads reduce time to first frame and avoid Jellyfin's
+# "Trickplay process unresponsive" timeout on 60 fps / 4K family videos.
+process_threads: 8
+process_priority: Normal
