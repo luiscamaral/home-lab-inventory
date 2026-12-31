@@ -381,6 +381,22 @@ resource "portainer_stack" "github_runner" {
 }
 
 # ──────────────────────────────────────────────
+# Jellyfin rffmpeg worker → dockerserver-1
+# On-demand FFmpeg/FFprobe executor for native Jellyfin on the NAS.
+# ──────────────────────────────────────────────
+resource "portainer_stack" "jellyfin_rffmpeg_worker" {
+  name            = "jellyfin-rffmpeg-worker"
+  endpoint_id     = var.ds1_endpoint_id
+  deployment_type = "standalone"
+  method          = "string"
+  pull_image      = true
+
+  stack_file_content = templatefile("${path.module}/stacks/jellyfin-rffmpeg-worker.yml.tftpl", {
+    ssh_public_key = data.vault_kv_secret_v2.jellyfin_rffmpeg.data["ssh_public_key"]
+  })
+}
+
+# ──────────────────────────────────────────────
 # GitHub Runner for tbiot2/CraftAudible → dockerserver-1
 # Stateful runner for the Linux CI jobs of CraftAudible — PAT and mbx key from Vault
 # ──────────────────────────────────────────────

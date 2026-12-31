@@ -55,7 +55,7 @@ SHOWMOUNT_BIN = "/usr/sbin/showmount"
 KEYCHAIN_SERVICE = "nas-sudo-password"
 VAULT_PATH = "secret/homelab/nas-sudo-password"
 
-PATH_RE = re.compile(r"^/volume[0-9]+/[A-Za-z0-9_./-]+$")
+PATH_RE = re.compile(r"^/volume[0-9]+/[A-Za-z0-9_./@-]+$")
 OPTIONS_RE = re.compile(r"^[A-Za-z0-9_,=:-]+$")
 SSH_NOISE_RE = re.compile(r"^\*\* .*$", re.MULTILINE)
 

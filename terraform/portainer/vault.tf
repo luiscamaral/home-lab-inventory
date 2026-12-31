@@ -220,3 +220,11 @@ data "vault_kv_secret_v2" "nomad" {
   mount = "secret"
   name  = "homelab/nomad"
 }
+
+# Jellyfin rffmpeg worker SSH key pair (fields: ssh_public_key, ssh_private_key).
+# The public key is injected into the worker container; the sync script deploys
+# the private key to the NAS for sc-jellyfin only.
+data "vault_kv_secret_v2" "jellyfin_rffmpeg" {
+  mount = "secret"
+  name  = "homelab/jellyfin-rffmpeg"
+}

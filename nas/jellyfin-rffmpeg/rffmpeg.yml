@@ -1,0 +1,41 @@
+---
+# rffmpeg configuration for the Synology NAS (JellyOL).
+# Source of truth: nas/jellyfin-rffmpeg/rffmpeg.yml
+# Apply: scripts/sync-nas-jellyfin-rffmpeg.py --apply
+#
+# Upstream: https://github.com/joshuaboniface/rffmpeg
+# Do not edit /etc/rffmpeg/rffmpeg.yml on the NAS by hand.
+
+rffmpeg:
+  logging:
+    log_to_file: true
+    datedlogfiles: true
+    datedlogdir: "/volume2/@appdata/jellyfin/log"
+    debug: false
+
+  directories:
+    state: "/volume2/@apphome/jellyfin/rffmpeg-state"
+    persist: "/volume2/@apphome/jellyfin/rffmpeg-persist"
+    owner: "sc-jellyfin"
+    group: "synocommunity"
+
+  remote:
+    # SSH user created inside the jellyfin-rffmpeg-worker container.
+    user: "jellyfin"
+    # Keep an SSH ControlMaster socket for 300 seconds between ffmpeg calls.
+    persist: 300
+    args:
+      - "-p"
+      - "2222"
+      - "-i"
+      - "/volume2/@apphome/jellyfin/.ssh/rffmpeg_id_ed25519"
+
+  commands:
+    ssh: "/usr/bin/ssh"
+    # Paths inside the worker image (official jellyfin-ffmpeg).
+    ffmpeg: "/usr/lib/jellyfin-ffmpeg/ffmpeg"
+    ffprobe: "/usr/lib/jellyfin-ffmpeg/ffprobe"
+    # Local fallback on the NAS (SynoCommunity ffmpeg8) for unexported paths
+    # or when the worker host is unreachable.
+    fallback_ffmpeg: "/var/packages/ffmpeg8/target/bin/ffmpeg"
+    fallback_ffprobe: "/var/packages/ffmpeg8/target/bin/ffprobe"
