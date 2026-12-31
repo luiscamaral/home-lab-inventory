@@ -84,6 +84,14 @@ def agent_exec(script: str, timeout: int = 60) -> tuple[int, str]:
     return int(data.get("exitcode", 1)), data.get("out-data", "") + data.get("err-data", "")
 
 
+def read_file(path: str) -> tuple[int, str]:
+    """Read a file on the HAOS host. The guest agent mangles UTF-8 in out-data, so read it as base64."""
+    code, out = agent_exec(f"base64 < {shlex.quote(path)}")
+    if code != 0:
+        return code, ""
+    return 0, base64.b64decode("".join(out.split())).decode()
+
+
 def ws(msgs: list[dict]) -> list[dict]:
     """Send websocket commands to HA Core. Returns the result messages."""
     client = base64.b64encode(WS_CLIENT.encode()).decode()
@@ -121,7 +129,7 @@ def call_service(domain: str, service: str, data: dict) -> None:
 
 def sync_packages(apply: bool) -> bool:
     changed = False
-    code, cfg = agent_exec(f"cat {HA_CONFIG}/configuration.yaml")
+    code, cfg = read_file(f"{HA_CONFIG}/configuration.yaml")
     if code != 0:
         raise RuntimeError("cannot read configuration.yaml")
     for src in sorted((SRC / "packages").glob("*.yaml")):
@@ -129,7 +137,7 @@ def sync_packages(apply: bool) -> bool:
         if f"packages/{name}" not in cfg:
             raise RuntimeError(f"{name} is not !include'd under homeassistant.packages in configuration.yaml")
         want = src.read_text()
-        code, live = agent_exec(f"cat {HA_CONFIG}/packages/{name}")
+        code, live = read_file(f"{HA_CONFIG}/packages/{name}")
         if code != 0:
             live = ""
         if live == want:
