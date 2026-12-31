@@ -508,6 +508,8 @@ def apply_host(host: Host) -> int:
         ssh_ok(host, f"{SUDO} tee {FSTAB}.new >/dev/null && {SUDO} chmod 644 {FSTAB}.new && {SUDO} chown root:root {FSTAB}.new && {SUDO} mv {FSTAB}.new {FSTAB}", stdin=want)
         log(f"  fstab installed (backup {backup})")
         try:
+            for mp in missing:
+                ssh_ok(host, f"{SUDO} install -d -o root -g root -m 0755 {shlex.quote(mp)}")
             mount_managed(host, mountpoints=missing)
             verify_new_mounts(host, srv)
         except Fail as e:
