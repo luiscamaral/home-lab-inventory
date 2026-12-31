@@ -16,6 +16,8 @@ Usage:
     scripts/sync-pfsense-acme-certificates.py --cert X --apply      # create/patch one cert
     scripts/sync-pfsense-acme-certificates.py --cert X --issue      # issue (first time) and wait
     scripts/sync-pfsense-acme-certificates.py --cert X --renew      # force a renewal and wait
+    scripts/sync-pfsense-acme-certificates.py --push-dreamhost-token [--cert X] [--apply]
+                                                                    # send the Vault DreamHost key to existing domains
 
 --apply and --issue/--renew need --cert (one cert at a time, like terraform -target).
 NOTE: the REST API starts an issuance through a dispatcher that is killed after 300 s
@@ -38,14 +40,16 @@ server avoids HAProxy. Timeouts here are 170 s.
 Secrets: the pfSense API token comes from the macOS Keychain (`pfsense-api-token`). The
 DreamHost DNS token is write-only in the REST API (never returned), so it can't be diffed.
 It is read from Vault (`secret/homelab/dreamhost`, field `api_token`; VAULT_ADDR defaults to
-the direct address, VAULT_TOKEN from the Keychain `vault-root-token`) and only sent when a
-`dns_dreamhost` domain is created. Requests are sent to curl on pfSense through stdin
-(`curl --config -`), so neither token appears in any process list.
+the direct address, VAULT_TOKEN from the Keychain `vault-root-token`) and sent when a
+`dns_dreamhost` domain is created, or to existing domains with `--push-dreamhost-token`
+(dry run unless `--apply`). Requests are sent to curl on pfSense through stdin
+(`curl --config -`), so neither token appears in any process list or output.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -238,6 +242,73 @@ def domain_body(d: dict) -> dict:
     return body
 
 
+def verify_dreamhost_tokens(expected: dict[tuple[str, str], str]) -> list[str]:
+    """Compare config.xml dh api key hashes with expected hashes; return mismatch labels."""
+    code = r'''<?php
+require_once("/etc/inc/config.inc");
+$out = [];
+foreach (config_get_path("installedpackages/acme/certificates/item", []) as $c) {
+  foreach (($c["a_domainlist"]["item"] ?? []) as $d) {
+    if (($d["method"] ?? "") === "dns_dreamhost") {
+      $out[] = [$c["name"], $d["name"], hash("sha256", (string)($d["dns_dreamhostdh_api_key"] ?? ""))];
+    }
+  }
+}
+echo json_encode($out);
+'''
+    r = subprocess.run(["ssh", "-o", "ConnectTimeout=10", "pfsense", "php -q"],
+                       input=code, capture_output=True, text=True, timeout=90, check=False)
+    line = next((x for x in reversed(r.stdout.splitlines()) if x.strip().startswith("[")), "")
+    if not line:
+        raise Fail(f"could not verify DreamHost keys on pfSense: {(r.stderr or r.stdout).strip()[:200]}")
+    mismatches = []
+    seen = 0
+    for cert, domain, sha in json.loads(line):
+        want = expected.get((cert, domain))
+        if want is None:
+            continue
+        seen += 1
+        if sha != want:
+            mismatches.append(f"{cert}/{domain}")
+    missing = sorted(set(expected) - set((c, d) for c, d, _ in json.loads(line)))
+    for x in missing:
+        mismatches.append(f"{x[0]}/{x[1]} (missing)")
+    if seen == 0 and expected:
+        mismatches.append("(no dns_dreamhost domains found)")
+    return mismatches
+
+
+def push_dreamhost_token(token: str, targets: list[dict], live_by: dict, apply: bool) -> int:
+    value = dreamhost_token()
+    expected: dict[tuple[str, str], str] = {}
+    for want in targets:
+        lv = live_by.get(want["name"])
+        if lv is None:
+            raise Fail(f"{want['name']} does not exist on pfSense yet; run --apply first")
+        for d in lv.get("a_domainlist", []):
+            if d.get("method") != "dns_dreamhost":
+                continue
+            key = (want["name"], d["name"])
+            expected[key] = hashlib.sha256(value.encode()).hexdigest()
+            if apply:
+                print(f"  PATCH dh_api_key {want['name']} / {d['name']}")
+                api("PATCH", P_DOMAIN, token,
+                    {"parent_id": lv["id"], "id": d["id"], "dh_api_key": value})
+            else:
+                print(f"  ~ PATCH dh_api_key {want['name']} / {d['name']} (dry run, nothing written)")
+    if not expected:
+        print("no dns_dreamhost domains to update")
+        return 0
+    if not apply:
+        print(f"\n{len(expected)} domain(s) would get the Vault DreamHost token. Re-run with --apply.")
+        return 0
+    mismatches = verify_dreamhost_tokens(expected)
+    if mismatches:
+        raise Fail(f"DreamHost token not updated on pfSense: {mismatches}")
+    print(f"verified: {len(expected)} dns_dreamhost domain(s) store the Vault DreamHost token")
+    return 0
+
+
 def cert_body(want: dict) -> dict:
     body = {"name": want["name"]}
     body.update({f: want[f] for f in CERT_FIELDS if f in want and not (f == "dnssleep" and want[f] is None)})
@@ -388,9 +459,14 @@ def main() -> int:
     ap.add_argument("--renew", action="store_true", help="force a renewal and wait (needs --cert)")
     ap.add_argument("--check", action="store_true",
                     help="dry run; exit 1 if anything differs or a *.cf vhost name is not in the cf cert")
+    ap.add_argument("--push-dreamhost-token", action="store_true",
+                    help="send the Vault DreamHost token to existing dns_dreamhost domains (dry run unless --apply)")
     args = ap.parse_args()
 
-    if (args.apply or args.issue or args.renew) and not args.cert:
+    if args.push_dreamhost_token:
+        if args.issue or args.renew or args.check:
+            ap.error("--push-dreamhost-token cannot be combined with --issue/--renew/--check")
+    elif (args.apply or args.issue or args.renew) and not args.cert:
         ap.error("--apply/--issue/--renew need --cert (one cert at a time)")
     if (args.issue or args.renew) and (args.apply or args.check or (args.issue and args.renew)):
         ap.error("--issue/--renew are standalone steps")
@@ -410,6 +486,9 @@ def main() -> int:
             unknown = set(args.cert) - {c["name"] for c in desired}
             if unknown:
                 raise Fail(f"not in {CERTS_YAML.name}: {sorted(unknown)}")
+
+        if args.push_dreamhost_token:
+            return push_dreamhost_token(token, targets, live_by, apply=args.apply)
 
         if args.issue or args.renew:
             name = args.cert[0]
