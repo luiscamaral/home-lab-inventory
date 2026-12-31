@@ -29,7 +29,9 @@ import shlex
 import subprocess
 import sys
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
+from xml.etree import ElementTree
 from typing import Callable, List, Optional
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -134,7 +136,7 @@ def render_encoding_xml(content: str) -> str:
 PRIORITIES = ("Idle", "BelowNormal", "Normal", "AboveNormal", "High", "RealTime")
 
 
-def load_trickplay_config(text: str) -> tuple[int, str]:
+def load_trickplay_config(text: str) -> tuple[int, str, int]:
     values: dict[str, str] = {}
     for raw in text.splitlines():
         line = raw.split("#", 1)[0].strip()
@@ -153,17 +155,32 @@ def load_trickplay_config(text: str) -> tuple[int, str]:
     priority = values.get("process_priority")
     if priority not in PRIORITIES:
         raise ConfigError(f"invalid trickplay process_priority {priority!r}")
-    return threads, priority
+    try:
+        timeout_ms = int(values["image_extraction_timeout_ms"])
+    except (KeyError, ValueError) as exc:
+        raise ConfigError("image_extraction_timeout_ms must be an integer") from exc
+    if not 0 <= timeout_ms <= 2_147_483_647:
+        raise ConfigError("image_extraction_timeout_ms must fit a nonnegative Int32")
+    return threads, priority, timeout_ms
 
 
-def render_system_xml(content: str, threads: int, priority: str) -> str:
+def render_system_xml(content: str, threads: int, priority: str, timeout_ms: Optional[int] = None) -> str:
     new = re.sub(r"<ProcessThreads>.*?</ProcessThreads>", f"<ProcessThreads>{threads}</ProcessThreads>", content, count=1)
     new = re.sub(r"<ProcessPriority>.*?</ProcessPriority>", f"<ProcessPriority>{priority}</ProcessPriority>", new, count=1)
     if f"<ProcessThreads>{threads}</ProcessThreads>" not in new:
         raise ConfigError("system.xml does not contain ProcessThreads")
     if f"<ProcessPriority>{priority}</ProcessPriority>" not in new:
         raise ConfigError("system.xml does not contain ProcessPriority")
-    return new
+    if timeout_ms is None:
+        return new
+    tag = "ImageExtractionTimeoutMs"
+    root = ElementTree.fromstring(new)
+    if len(root.findall(f".//{tag}")) != 1 or root.find(tag) is None:
+        raise ConfigError(f"system.xml must contain one top-level {tag}")
+    result, count = re.subn(rf"<{tag}>\s*\d+\s*</{tag}>", f"<{tag}>{timeout_ms}</{tag}>", new)
+    if count != 1:
+        raise ConfigError(f"system.xml does not contain a numeric {tag}")
+    return result
 
 
 def extract_trickplay_values(content: str) -> tuple[Optional[int], Optional[str]]:
@@ -332,7 +349,7 @@ class Remote:
 def compute_plan(remote: Remote) -> tuple[Plan, dict]:
     local_rffmpeg = render_rffmpeg_script(RFFMPEG_SRC.read_text())
     local_config = CONFIG_SRC.read_text()
-    tp_threads, tp_priority = load_trickplay_config(TRICKPLAY_SRC.read_text())
+    tp_threads, tp_priority, timeout_ms = load_trickplay_config(TRICKPLAY_SRC.read_text())
     private_key = get_private_key()
 
     live_service = remote.read_file(SERVICE_SETUP)
@@ -346,7 +363,7 @@ def compute_plan(remote: Remote) -> tuple[Plan, dict]:
     live_system = remote.read_file(SYSTEM_XML)
     if live_system is None:
         sys.exit(f"error: cannot read {SYSTEM_XML}")
-    system_desired = render_system_xml(live_system, tp_threads, tp_priority)
+    system_desired = render_system_xml(live_system, tp_threads, tp_priority, timeout_ms)
 
     items: List[str] = []
     if not remote.check_venv():
@@ -362,7 +379,10 @@ def compute_plan(remote: Remote) -> tuple[Plan, dict]:
     if live_encoding != encoding_desired:
         items.append(f"update {ENCODING_XML} (TranscodingTempPath)")
     if live_system != system_desired:
-        items.append(f"update {SYSTEM_XML} (Trickplay ProcessThreads={tp_threads}, ProcessPriority={tp_priority})")
+        items.append(
+            f"update {SYSTEM_XML} (Trickplay ProcessThreads={tp_threads}, "
+            f"ProcessPriority={tp_priority}, ImageExtractionTimeoutMs={timeout_ms})"
+        )
     if not remote.check_rffmpeg_db():
         items.append(f"initialize rffmpeg database and add {WORKER_NAME} ({WORKER_HOST})")
         # If the DB check failed only because the binary or venv is new, the
@@ -382,6 +402,38 @@ def compute_plan(remote: Remote) -> tuple[Plan, dict]:
     return Plan(items), state
 
 
+def apply_system_only(remote: Remote, state: dict) -> int:
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    backup = f"{BACKUP_DIR}/system.xml.before-{stamp}"
+    print("  stop Jellyfin")
+    remote.synopkg("stop")
+    safe_to_start = True
+    try:
+        if remote.read_file(SYSTEM_XML) != state["live_system"]:
+            sys.exit("error: system.xml changed after the plan; retry after checking the new plan")
+        print(f"  backup {SYSTEM_XML} -> {backup}")
+        remote.copy_backup(SYSTEM_XML, backup)
+        try:
+            remote.replace_in_place(SYSTEM_XML, state["system_xml"])
+            if remote.read_file(SYSTEM_XML) != state["system_xml"]:
+                sys.exit("error: system.xml differs after the write")
+        except SystemExit:
+            safe_to_start = False
+            remote.run_sudo_checked(
+                f"cp -p {shlex.quote(backup)} {shlex.quote(SYSTEM_XML)}", "restoring system.xml"
+            )
+            safe_to_start = remote.read_file(SYSTEM_XML) == state["live_system"]
+            if not safe_to_start:
+                sys.exit("error: rollback verification failed; Jellyfin remains stopped")
+            raise
+    finally:
+        if safe_to_start:
+            print("  start Jellyfin")
+            remote.synopkg("start")
+    print("Applied and verified system.xml only.")
+    return 0
+
+
 def apply_plan(remote: Remote, plan: Plan, state: dict) -> int:
     if not plan.items:
         print("NAS Jellyfin rffmpeg configuration is up to date.")
@@ -389,6 +441,9 @@ def apply_plan(remote: Remote, plan: Plan, state: dict) -> int:
 
     for item in plan.items:
         print(f"  PLAN {item}")
+
+    if plan.changes == 1 and state["live_system"] != state["system_xml"]:
+        return apply_system_only(remote, state)
 
     # Directories and ownership first.
     print("  create directories and permissions")
@@ -481,8 +536,12 @@ def apply_plan(remote: Remote, plan: Plan, state: dict) -> int:
     return 0 if ok else 1
 
 
-def cmd_apply(remote: Remote) -> int:
+def cmd_apply(remote: Remote, system_only: bool = False) -> int:
     plan, state = compute_plan(remote)
+    if system_only and plan.items and not (
+        plan.changes == 1 and state["live_system"] != state["system_xml"]
+    ):
+        sys.exit("error: plan includes changes outside system.xml; run the dry run to review")
     return apply_plan(remote, plan, state)
 
 
@@ -544,21 +603,22 @@ def main(argv: Optional[List[str]] = None, remote: Optional[Remote] = None) -> i
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--apply", action="store_true", help="install files, update Jellyfin, restart")
+    mode.add_argument("--apply-system-only", action="store_true", help="apply only if system.xml is the sole change, then restart")
     mode.add_argument("--check", action="store_true", help="dry run; exit 1 if anything would change")
     mode.add_argument("--revert", action="store_true", help="restore Jellyfin backups and restart")
     parser.add_argument("--dry-run", action="store_true", help="show planned changes without writing")
     args = parser.parse_args(argv)
 
-    if args.dry_run and (args.apply or args.check or args.revert):
-        parser.error("--dry-run cannot be combined with --apply/--check/--revert")
+    if args.dry_run and (args.apply or args.apply_system_only or args.check or args.revert):
+        parser.error("--dry-run cannot be combined with another mode")
 
     remote = remote or Remote()
     if args.revert:
         return cmd_revert(remote)
     if args.check:
         return cmd_check(remote)
-    if args.apply:
-        return cmd_apply(remote)
+    if args.apply or args.apply_system_only:
+        return cmd_apply(remote, system_only=args.apply_system_only)
 
     plan, _ = compute_plan(remote)
     if not plan.items:

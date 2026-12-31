@@ -8,3 +8,5 @@
 # "Trickplay process unresponsive" timeout on 60 fps / 4K family videos.
 process_threads: 8
 process_priority: Normal
+# Allow up to two minutes between new thumbnail files.
+image_extraction_timeout_ms: 120000
