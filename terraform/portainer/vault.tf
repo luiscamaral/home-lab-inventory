@@ -214,13 +214,6 @@ data "vault_kv_secret_v2" "minio_metrics_jwt" {
   name  = "homelab/minio/metrics_jwt"
 }
 
-# Project NOMAD (ds-2). Fields: app_key, db_password, mysql_root_password,
-# cli_proxy_api_key, antigravity_auth_json (subscription OAuth via CLIProxyAPI).
-data "vault_kv_secret_v2" "nomad" {
-  mount = "secret"
-  name  = "homelab/nomad"
-}
-
 # Jellyfin rffmpeg worker SSH key pair (fields: ssh_public_key, ssh_private_key).
 # The public key is injected into the worker container; the sync script deploys
 # the private key to the NAS for sc-jellyfin only.
