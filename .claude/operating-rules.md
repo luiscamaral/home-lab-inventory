@@ -99,7 +99,6 @@ Every change goes through a declarative source in the repo, then a tool applies 
 | Grafana dashboards | `terraform/portainer/stacks/grafana-dashboards/*.json` | terraform + `scripts/portainer-redeploy.py` |
 | NAS kernel tuning (sysctl) | `nas/tuning/sysctl.yml` | `scripts/sync-nas-tuning.py` |
 | Docker daemon config | `hosts/<host>/etc/docker/daemon.json` | `scripts/sync-docker-daemon.py` |
-| pfSense NordVPN client (WireGuard, NAS policy route, kill switch) | `pfsense/nordvpn.yml` | `scripts/sync-pfsense-nordvpn.py` |
 | pfSense firewall limits, system tunables, PHP memory | `pfsense/firewall-limits.yml`, `pfsense/system-tunables.yml` | `scripts/sync-pfsense-firewall-limits.py`, `scripts/sync-pfsense-system-tunables.py` |
 | pfSense REST API package (after every upgrade) | `pfsense/restapi.yml` | `scripts/sync-pfsense-restapi.py` |
 | pfSense DHCP reservations | `pfsense/dhcp-static-mappings.yml` | `scripts/sync-pfsense-dhcp-static-mappings.py` (PHP writer; see rule 9) |
