@@ -1,0 +1,6 @@
+# Removed from pihole/dnsmasq.d/04-d-lcamaral-com.conf on 2027-01-01
+
+# FECTI vote board, LAN name (public name is fecti.cf.lcamaral.com)
+address=/fecti.d.lcamaral.com/192.168.59.28
+address=/fecti.d.lcamaral.com/192.168.59.48
+address=/fecti.d.lcamaral.com/192.168.59.49

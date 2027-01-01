@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FECTI 2026 · Votos ao vivo</title>
+  <script src="htmx.min.js"></script>
+  <style>
+    :root { color-scheme: light dark; --accent: #e0245e; }
+    body { font: 15px/1.4 -apple-system, system-ui, sans-serif; max-width: 960px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { margin: 0 0 .25rem; font-size: 1.4rem; }
+    .meta { color: #888; margin-bottom: 1rem; }
+    .err { background: #fdd; color: #900; padding: .5rem .75rem; border-radius: 6px; margin-bottom: 1rem; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: .45rem .5rem; border-bottom: 1px solid #8883; vertical-align: top; }
+    th { font-size: .8rem; text-transform: uppercase; color: #888; }
+    td.rank, td.votes, td.delta { text-align: right; white-space: nowrap; width: 1%; }
+    td.votes { font-weight: 700; font-variant-numeric: tabular-nums; }
+    tr:nth-child(-n+3) td.rank { color: var(--accent); font-weight: 700; }
+    a { color: inherit; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .bar { height: 4px; background: var(--accent); opacity: .6; border-radius: 2px; margin-top: 4px; }
+    .up { color: #1a8f3a; font-weight: 600; }
+    .down { color: #c33; font-weight: 600; }
+    #board.htmx-request { opacity: .7; transition: opacity .2s; }
+    footer { margin-top: 1.5rem; font-size: .85rem; color: #888; }
+  </style>
+</head>
+<body>
+  <h1>FECTI 2026 · Desenvolvimento de Tecnologia – Ensino Médio/Técnico</h1>
+
+  <!-- htmx reloads the fragment that serve.py rewrites after each scrape -->
+  <div id="board"
+       hx-get="votes.html"
+       hx-trigger="load, every 15s"
+       hx-swap="innerHTML">
+    Carregando…
+  </div>
+
+  <footer>
+    Página verifica novos dados a cada 15 s. Δ = mudança desde a busca anterior.
+    Dados: <a href="https://fecti.cecierj.edu.br/mostra/2026/categoria/15" target="_blank">fecti.cecierj.edu.br</a> ·
+    <a href="votes.json">JSON</a> · <a href="votes.csv">CSV</a>
+  </footer>
+</body>
+</html>
