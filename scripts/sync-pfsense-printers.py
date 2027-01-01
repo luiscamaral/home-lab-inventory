@@ -5,8 +5,7 @@ Manages, matched by name or fixed tracker ID:
   * host alias with the printer addresses (aliases/alias)
   * network alias with the destinations printers may reach (aliases/alias)
   * one floating quick block rule on HOME: printers -> NOT local destinations (filter/rule).
-    It is placed right after the leading floating rules of sync-pfsense-security.py and
-    sync-pfsense-nordvpn.py.
+    It is placed right after the leading floating rules of sync-pfsense-security.py.
 
 Write: PHP on pfSense with the same calls as the GUI pages: config_set_path, write_config,
 filter_configure. It writes once and reads back. It never retries a write.
@@ -33,7 +32,6 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "pfsense/printers.yml"
 SECURITY = ROOT / "pfsense/security.yml"
-NORDVPN = ROOT / "pfsense/nordvpn.yml"
 WHO = "scripts/sync-pfsense-printers.py"
 ADMIN_SSH = ["ssh", "-o", "HostName=192.168.32.33", "-o", "HostKeyAlias=[192.168.4.1]:3220",
              "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "pfsense"]
@@ -118,7 +116,6 @@ def desired():
         if not any(ipaddress.IPv4Address(ip) in ipaddress.IPv4Network(n) for n in nets):
             raise ValueError(f"printer {ip} is outside local_destinations; the rule cannot be right")
     sec = yaml.safe_load(SECURITY.read_text())["blocklist"]["trackers"]
-    vpn = yaml.safe_load(NORDVPN.read_text())["rules"]["trackers"]
     rule = {"tracker": str(r["tracker"]), "type": "block", "interface": r["interface"], "ipprotocol": "inet",
             "direction": "in", "quick": "yes", "floating": "yes", "statetype": "keep state",
             "source": {"address": p["alias"]}, "destination": {"address": d["alias"], "not": ""},
@@ -136,7 +133,7 @@ def desired():
         "rule": rule,
         "log": bool(r.get("log")),
         "printers": ips,
-        "before": [str(t) for t in (*sec.values(), *vpn.values())],
+        "before": [str(t) for t in sec.values()],
     }
 
 

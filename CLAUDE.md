@@ -94,8 +94,6 @@ surface → source → apply map. Two layers:
   - pfSense ACME hooks → `pfsense/acme-actions.yml`; host overrides → `pfsense/host-overrides.yml` (`scripts/sync-host-*.py`)
   - pfSense firewall limits → `pfsense/firewall-limits.yml`; tunables + PHP memory → `pfsense/system-tunables.yml`
   - pfSense REST API package (removed by every upgrade) → `pfsense/restapi.yml` (`scripts/sync-pfsense-restapi.py`)
-  - pfSense NordVPN client for the NAS P2P host → `pfsense/nordvpn.yml` (`scripts/sync-pfsense-nordvpn.py`;
-    token in Keychain `nordvpn-access-token` — see `docs/network/nordvpn-nas.md`)
   - Rundeck jobs → `rundeck/jobs/*.yaml` (API import, see `rundeck/README.md`)
   - NAS kernel tuning → `nas/tuning/sysctl.yml` (`scripts/sync-nas-tuning.py`; DSM boot hook in
     `/usr/local/etc/rc.d/`, never `/etc/sysctl.conf` — see `nas/tuning/README.md`)

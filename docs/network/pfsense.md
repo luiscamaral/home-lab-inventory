@@ -229,7 +229,6 @@ package-managed jobs alone.
 | `syslogd` | `*:514` | Remote syslog receiver |
 | `avahi-daemon` | `*:5353` | mDNS |
 | `miniupnpd` | `*:1900/2189` | UPnP IGD and NAT-PMP, default deny, 3 hosts allowed (`pfsense/security.yml`). Enabled but not running on 2026-12-05 |
-| WireGuard `tun_wg0` | UDP `51820` | NordVPN client for the NAS P2P host, see `docs/network/nordvpn-nas.md` |
 | HAProxy | see above | LAN TLS edge |
 
 ## Integration Points
@@ -298,9 +297,12 @@ Do these in order. Each pin change is a PR, merged before any apply.
    `asset` and `sha256` in `pfsense/restapi.yml`. Merge, then run `scripts/sync-pfsense-restapi.py --apply`
    from `main`. It restores only the REST API settings and keys, and stops if anything else changed.
 3. Run every `scripts/sync-pfsense-*.py` in plan mode. All should print "No changes", apart from known drift.
-4. Check that UPnP, WireGuard (`tun_wg0`) and HAProxy run.
+4. Check that UPnP and HAProxy run.
 
 ## Change log
+
+- **2027-01-01**: NordVPN dropped (subscription cancelled). PR #230 was never applied: no WireGuard
+  package, tunnel or rules existed on pfSense. Source, script and guide removed.
 
 - **2027-01-01**: booted the wrong BE after a power failure (see [Boot environments](#boot-environments)).
   Default BE set back to the December one. New BE `good-20270101-dec31-config`. Config copy in
