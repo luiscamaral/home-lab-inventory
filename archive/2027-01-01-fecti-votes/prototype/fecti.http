@@ -1,0 +1,16 @@
+# FECTI 2026 - read-only requests (VS Code REST Client / JetBrains HTTP Client)
+# Do NOT request /votar/{id}: that casts a vote.
+
+@base = https://fecti.cecierj.edu.br/mostra/2026
+@category = 15
+@project = 3346
+
+### Category page: every project name + vote count (<i class="fas fa-heart"></i>N)
+GET {{base}}/categoria/{{category}}
+User-Agent: Mozilla/5.0
+Accept: text/html
+
+### One project page: name in <h2>, votes after the heart icon
+GET {{base}}/trabalho/{{project}}
+User-Agent: Mozilla/5.0
+Accept: text/html

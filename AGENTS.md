@@ -32,3 +32,8 @@ The only exception to the order above is break-glass with explicit user approval
 
 Read [`docs/projects/README.md`](docs/projects/README.md) at the start of every session and before
 work on any area it lists. Never delete the branch of a parked project.
+
+## Archived projects
+
+Retired projects live in [`archive/`](archive/README.md), one folder each, with their own `AGENTS.md` and
+`MEMORY.md`. Nothing there is deployed. To retire a project, move it there as described in the archive README.
