@@ -7,7 +7,10 @@
 # pfSense that don't match a YAML entry are left untouched (so the
 # pre-existing webgui/haproxy hooks survive).
 #
-# Status values: active | disabled (per pfSense API contract).
+# Status values: active | disable. The ACME package skips an action only when its
+# status is exactly "disable" (acme_command.sh); "disabled" would still run.
+# The GUI writes "enable" for an enabled action. The sync script treats "enable"
+# and "active" as equal, so a GUI save of a cert is not drift.
 
 - cert: d.lcamaral.com
   actions:
