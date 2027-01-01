@@ -1499,61 +1499,6 @@ resource "portainer_stack" "otel_collector" {
 # deployed. Spec kept for history: docs/superpowers/specs/2026-05-21-ollama-deployment-design.md
 
 # ──────────────────────────────────────────────
-# Project NOMAD (ds-2) — offline knowledge/RAG server
-# Spec: docs/superpowers/specs/2026-11-13-project-nomad-deployment-design.md
-# nomad_admin on docker-servers-net @ 192.168.59.60; ollama (embeddings only,
-# nomic-embed-text:v1.5), cli-proxy-api (Google/Antigravity subscription OAuth),
-# and litellm (OpenAI-compatible router) stay on the project-nomad_default bridge.
-# ──────────────────────────────────────────────
-resource "portainer_stack" "nomad" {
-  name            = "nomad"
-  endpoint_id     = var.ds2_endpoint_id
-  deployment_type = "standalone"
-  method          = "string"
-
-  stack_file_content = templatefile("${path.module}/../../dockermaster/docker/compose/nomad/docker-compose.yml.tftpl", {
-    litellm_config = file("${path.module}/../../dockermaster/docker/compose/nomad/litellm-config.yaml")
-    cli_proxy_config = templatefile("${path.module}/../../dockermaster/docker/compose/nomad/cli-proxy-config.yaml.tftpl", {
-      cli_proxy_api_key = data.vault_kv_secret_v2.nomad.data["cli_proxy_api_key"]
-    })
-  })
-
-  env {
-    name  = "NOMAD_APP_KEY"
-    value = data.vault_kv_secret_v2.nomad.data["app_key"]
-  }
-  env {
-    name  = "NOMAD_DB_PASSWORD"
-    value = data.vault_kv_secret_v2.nomad.data["db_password"]
-  }
-  env {
-    name  = "NOMAD_MYSQL_ROOT_PASSWORD"
-    value = data.vault_kv_secret_v2.nomad.data["mysql_root_password"]
-  }
-  env {
-    name  = "CLI_PROXY_API_KEY"
-    value = data.vault_kv_secret_v2.nomad.data["cli_proxy_api_key"]
-  }
-  env {
-    name  = "ANTIGRAVITY_AUTH_JSON"
-    value = data.vault_kv_secret_v2.nomad.data["antigravity_auth_json"]
-  }
-}
-
-# Independent Nomic/BGE-M3 smoke evaluation; never routes production requests.
-resource "portainer_stack" "nomad_embedding_eval" {
-  name            = "nomad-embedding-eval"
-  endpoint_id     = var.ds2_endpoint_id
-  deployment_type = "standalone"
-  method          = "string"
-
-  stack_file_content = templatefile("${path.module}/../../dockermaster/docker/compose/nomad/embedding-eval.yml.tftpl", {
-    evaluator = file("${path.module}/../../scripts/nomad-embedding-eval.py")
-    corpus    = file("${path.module}/../../tests/fixtures/nomad-embedding-eval.json")
-  })
-}
-
-# ──────────────────────────────────────────────
 # fecti-votes → dm, ds-1, ds-2 — public FECTI 2026 vote board
 # (fecti.cf.lcamaral.com). One copy per rproxy host on the `rproxy`
 # bridge network (alias `fecti-votes`); no docker-servers-net IP.
