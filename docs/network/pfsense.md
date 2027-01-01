@@ -27,7 +27,7 @@ serves.
 | CPU | Intel Core **i3-N305** (8 cores, Alder Lake-N) |
 | RAM | 16 GB |
 | Storage | ZFS pool `pfSense`, 408 GB usable |
-| Boot environments | 5 BEs — safe upgrade rollback via `bectl` |
+| Boot environments | 10 BEs. Default: `quick-20260411175824_20261126194844` (26.07.2). Copy: `good-20270101-dec31-config`. See [Boot environments](#boot-environments) |
 | NICs | 2× 10GbE SFP+ (`ix0`, `ix1`) + 4× 2.5GbE (`igc0`–`igc3`) |
 
 > **Likely model**: Netgate 8200 (i3-N305 + 2× 10GbE SFP+ + 4× 2.5GbE is that
@@ -261,7 +261,8 @@ curl -sk -H "X-API-Key: $TOKEN" https://pfsense.home.lcamaral.com/api/v2/status/
 ## Operational Notes
 
 - **Config backups**: `/cf/conf/config.xml` plus `config.xml.bak.*` timestamped
-  copies — kept by the system. Vault does **not** back these up today.
+  copies, kept by the system inside each BE. Vault does **not** back these up today.
+  Off-box copies (mode 600, secrets inside): `~/shared/80.Backups/pfsense/`.
 - **SSH auth**: key-based on non-standard port **3220**, no username prompt
   (`ssh pfsense` just works via ~/.SSH/config). There is no password. Do not
   change this without coordinating with the management-workstation keys.
@@ -271,6 +272,22 @@ curl -sk -H "X-API-Key: $TOKEN" https://pfsense.home.lcamaral.com/api/v2/status/
   dies it should come back within ~1 min.
 - **`Shellcmd`** package runs `service node_exporter onestart` at boot — this is
   how node_exporter gets started (it's not a standard pfSense service).
+
+## Boot environments
+
+pfSense keeps `/` **and `/cf`** (so `config.xml` and `/conf/acme` certs) inside each boot environment (BE).
+Booting an older BE brings back its older config and older certificates. `/var` and `/var/log` are shared.
+
+- List: `bectl list`. `N` = running now, `R` = default at next boot, `T` = next boot only.
+- Inspect another BE safely: `mkdir /tmp/be && bectl mount <BE> /tmp/be`, read, then `bectl umount <BE>`.
+- **Never** run `zfs mount` (least of all `-O`) on `pfSense/ROOT/*`. Their mountpoint is `/`, so it lays an
+  old root over the live one. On 2027-01-01 this stopped SSH and the web GUI until a reboot.
+- Boot another BE once: `bectl activate -t <BE>`, then reboot. Make it the default: `bectl activate <BE>`.
+- After booting a BE, check `/etc/version`, the `config.xml` date and `openssl x509 -enddate` on `/conf/acme/*.crt`.
+
+Incident 2027-01-01: after a power supply failure the box came up in the September BE (26.03.1, config of
+2026-09-12, expired certs). Fixed by booting the December BE and making it the default.
+Evidence: `docs/evidence/2027-01-01-pfsense-wrong-boot-environment.md`.
 
 ## After a pfSense upgrade
 
@@ -284,6 +301,10 @@ Do these in order. Each pin change is a PR, merged before any apply.
 4. Check that UPnP, WireGuard (`tun_wg0`) and HAProxy run.
 
 ## Change log
+
+- **2027-01-01**: booted the wrong BE after a power failure (see [Boot environments](#boot-environments)).
+  Default BE set back to the December one. New BE `good-20270101-dec31-config`. Config copy in
+  `~/shared/80.Backups/pfsense/` (not in git).
 
 - **2026-11-26 to 2026-11-28** (from the config history, see `docs/network/evidence/2026-12-05-pfsense-config-scan/`):
   - Upgrade to 26.07.2. It removed the RESTAPI package.

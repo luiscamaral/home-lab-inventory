@@ -179,6 +179,9 @@ correct this. The second step needed its own IaC path (`hosts/<vm>/etc/netplan` 
   apply. A web UI change by the user can look like your change.
 - **Network repairs need a revert guard.** For a change that can cut your own path, arm a timed
   revert first, apply detached, verify, and only then cancel the revert.
+- **Inspect pfSense boot environments with `bectl mount <BE> <tmpdir>` only.** Never run
+  `zfs mount` on `pfSense/ROOT/*`: the mountpoint is `/`, and on 2027-01-01 `zfs mount -O` laid an
+  old root over the live one and cut SSH and the web GUI.
 
 ## 10. Parked projects: read the register often
 Some work is parked, not abandoned, and its only copy can be an unmerged branch. The register is
