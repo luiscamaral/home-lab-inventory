@@ -1,0 +1,24 @@
+{
+  "archive": ".jellyfin-migrations/xfiles-2027-01-01",
+  "episode_counts": [
+    24,
+    25,
+    24,
+    24,
+    20,
+    22,
+    22,
+    21,
+    19,
+    6,
+    10
+  ],
+  "expected_video_files": 407,
+  "films": {
+    "Fight the Future (1998)": "movies/The X-Files - Fight the Future (1998)",
+    "I Want to Believe (2008)": "movies/The X-Files - I Want to Believe (2008)"
+  },
+  "root": "/volume2/video",
+  "show": "shows/The X-Files (1993)",
+  "source": "movies/The X-Files (1993) S01-S11 (1080p BluRay x265 10bit EAC3 5.1 Silence)"
+}
