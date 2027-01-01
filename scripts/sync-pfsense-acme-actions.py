@@ -47,9 +47,23 @@ class Action:
     method: str
     status: str
 
+    @property
+    def enabled(self) -> bool:
+        return action_enabled(self.status)
+
     def key(self) -> tuple[str, str]:
         # Identity: (command, method). Status drift triggers an update.
         return (self.command, self.method)
+
+
+def action_enabled(status: str | None) -> bool:
+    """Whether the ACME package runs an action with this status.
+
+    The package (acme_command.sh) skips an action only when status == "disable".
+    The GUI writes "enable"/"disable"; this repo writes "active". So "enable" and
+    "active" mean the same thing, and a GUI save of a cert must not count as drift.
+    """
+    return status != "disable"
 
 
 def get_token() -> str:
@@ -96,8 +110,13 @@ def fetch_certs(token: str) -> list[dict]:
 def desired_actions(cert_name: str, all_desired: list[dict]) -> list[Action]:
     for entry in all_desired:
         if entry["cert"] == cert_name:
-            return [Action(command=a["command"], method=a["method"], status=a.get("status", "active"))
-                    for a in entry.get("actions", [])]
+            actions = [Action(command=a["command"], method=a["method"], status=a.get("status", "active"))
+                       for a in entry.get("actions", [])]
+            for a in actions:
+                if a.status not in ("active", "disable"):
+                    # "disabled" would still run: the package only skips "disable".
+                    raise SystemExit(f"{cert_name}: action status must be active or disable, not {a.status!r}")
+            return actions
     return []
 
 
@@ -121,7 +140,7 @@ def reconcile_cert(cert: dict, desired: list[Action], token: str, apply: bool) -
                     "method": d.method,
                     "status": d.status,
                 })
-        elif live.get("status") != d.status:
+        elif action_enabled(live.get("status")) != d.enabled:
             print(f"  [{cert_name}] UPDATE: {d.command} (status {live.get('status')} → {d.status})")
             changes += 1
             if apply:

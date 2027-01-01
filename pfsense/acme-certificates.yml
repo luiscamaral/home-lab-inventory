@@ -83,6 +83,7 @@ certificates:
       - {name: grafana.cf.lcamaral.com, method: dns_dreamhost, status: enable}
       - {name: login.cf.lcamaral.com, method: dns_dreamhost, status: enable}
       - {name: minio.cf.lcamaral.com, method: dns_dreamhost, status: enable}
+      - {name: pbs.cf.lcamaral.com, method: dns_dreamhost, status: enable}
       - {name: portainer.cf.lcamaral.com, method: dns_dreamhost, status: enable}
       - {name: registry.cf.lcamaral.com, method: dns_dreamhost, status: enable}
       - {name: s3.cf.lcamaral.com, method: dns_dreamhost, status: enable}
