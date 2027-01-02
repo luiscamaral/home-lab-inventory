@@ -989,19 +989,19 @@ locals {
       group_by: [alertname, cluster]
       group_wait: 30s
       group_interval: 5m
-      repeat_interval: 4h
+      repeat_interval: 24h
       routes:
         - matchers:
             - severity="critical"
           receiver: email-critical
           group_wait: 10s
-          repeat_interval: 1h
+          repeat_interval: 4h
           continue: false
         - matchers:
             - severity="warning"
           receiver: email-warning
           group_interval: 15m
-          repeat_interval: 6h
+          repeat_interval: 24h
         - matchers:
             - severity="info"
           receiver: log-only
